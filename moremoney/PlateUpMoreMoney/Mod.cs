@@ -34,13 +34,15 @@ namespace PlateUpMoreMoney
             string path = RatioConfig.FileName;
             try
             {
-                string dir = Path.GetDirectoryName(typeof(Mod).Assembly.Location);
-                if (string.IsNullOrEmpty(dir))
-                    dir = Path.Combine(Application.dataPath, "..", "Mods", "PlateUpMoreMoney");
+                string dir = RatioConfig.ResolveDirectory(typeof(Mod).Assembly.Location,
+                    Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Mods", "PlateUpMoreMoney")));
                 path = Path.Combine(dir, RatioConfig.FileName);
 
                 if (!File.Exists(path))
+                {
+                    Directory.CreateDirectory(dir); // e.g. a Workshop install has no <GameDir>/Mods/PlateUpMoreMoney
                     File.WriteAllText(path, RatioConfig.DefaultFileText);
+                }
 
                 if (RatioConfig.TryParse(File.ReadAllText(path), out float ratio))
                     return ratio;

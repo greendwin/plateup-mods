@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 
 namespace PlateUpMoreMoney
 {
@@ -11,6 +12,18 @@ namespace PlateUpMoreMoney
         public const string DefaultFileText =
             "# Earned money is multiplied by Ratio (2 = double, 1.5 = +50%, 1 = vanilla). Restart the game after editing.\n" +
             "Ratio = 2\n";
+
+        /// <summary>
+        /// Folder of the mod DLL, or <paramref name="fallbackDir"/> when the location is empty.
+        /// KitchenMods loads mods from bytes, so Assembly.Location is "" and Mono's
+        /// Path.GetDirectoryName("") throws; it is only called on a non-empty location.
+        /// </summary>
+        public static string ResolveDirectory(string assemblyLocation, string fallbackDir)
+        {
+            if (string.IsNullOrEmpty(assemblyLocation)) return fallbackDir;
+            string dir = Path.GetDirectoryName(assemblyLocation);
+            return string.IsNullOrEmpty(dir) ? fallbackDir : dir;
+        }
 
         public static bool TryParse(string text, out float ratio)
         {

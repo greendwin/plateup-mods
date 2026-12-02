@@ -34,3 +34,19 @@ public class RatioConfigTests
         Assert.Equal(2f, ratio);
     }
 }
+
+public class RatioConfigDirectoryTests
+{
+    // KitchenMods loads mods from bytes, so Assembly.Location is "" and Mono's
+    // Path.GetDirectoryName("") throws: the fallback must be chosen without calling it.
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void EmptyLocation_UsesFallback(string location)
+        => Assert.Equal("fallback", RatioConfig.ResolveDirectory(location, "fallback"));
+
+    [Fact]
+    public void RealLocation_UsesItsDirectory()
+        => Assert.Equal(System.IO.Path.Combine("mods", "x"),
+            RatioConfig.ResolveDirectory(System.IO.Path.Combine("mods", "x", "PlateUpMoreMoney.dll"), "fallback"));
+}

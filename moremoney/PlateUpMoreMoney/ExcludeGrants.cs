@@ -56,4 +56,10 @@ namespace PlateUpMoreMoney
 
     [UpdateAfter(typeof(GrantMinimumMoney))]
     public class ExcludeMinimumMoneyAfter : MoneyExclusion<ExcludeMinimumMoneyBefore>, IModSystem { }
+
+    [UpdateBefore(typeof(ProvideTreatMoney))]
+    public class ExcludeTreatMoneyBefore : MoneySnapshot, IModSystem { }
+
+    [UpdateAfter(typeof(ProvideTreatMoney))]
+    public class ExcludeTreatMoneyAfter : MoneyExclusion<ExcludeTreatMoneyBefore>, IModSystem { }
 }

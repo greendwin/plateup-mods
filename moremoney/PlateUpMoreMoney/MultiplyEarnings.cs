@@ -11,12 +11,17 @@ namespace PlateUpMoreMoney
     /// (ratio - 1) x the rise on top, carrying the fractional part, so every income source is covered,
     /// including other mods'. Decreases (spending) are never touched.
     ///
-    /// No bonus is given when SMoney first appears or its entity changes (save load, new run): that
-    /// only sets the baseline. Starting money and the minimum top-up are removed from the rise through
-    /// Exclude (see ExcludeGrants). Order inside the frame doesn't matter: the only state is the baseline.
+    /// No bonus is given when SMoney first appears or its entity changes (save load, new run, and
+    /// also each full save, which moves entities): that only sets the baseline. Starting money,
+    /// Halloween treat money and the minimum top-up are removed from the rise through Exclude
+    /// (see ExcludeGrants). The watcher must not run between a bracket's Before and After, or the
+    /// grant would be multiplied before it is excluded, so it is ordered before every Before.
     ///
     /// Runs in the simulation, i.e. on the host; clients only see the result.
     /// </summary>
+    [UpdateBefore(typeof(ExcludeStartingMoneyBefore))]
+    [UpdateBefore(typeof(ExcludeMinimumMoneyBefore))]
+    [UpdateBefore(typeof(ExcludeTreatMoneyBefore))]
     public class MultiplyEarnings : GenericSystemBase, IModSystem
     {
         private EntityQuery _money;

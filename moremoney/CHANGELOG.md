@@ -6,5 +6,5 @@ All notable changes to PlateUp More Money are documented here. The format is bas
 
 ### Added
 
-- **Earnings multiplier**: every rise in the restaurant's money is multiplied by a ratio (2× by default). Starting money, the minimum top-up and loaded saves are not multiplied, and spending is never touched.
+- **Earnings multiplier**: every rise in the restaurant's money is multiplied by a ratio (2× by default). Starting money, Halloween treat money, the minimum top-up and loaded saves are not multiplied, and spending is never touched.
 - **Config file**: `PlateUpMoreMoney.cfg` next to the DLL (`Ratio = 2`), created on first launch. Fractions and values below 1 are allowed.
