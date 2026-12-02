@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- PlateUp runs on Unity Mono, which supports .NET Standard 2.1. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>PlateUpMoreMoney</AssemblyName>
+    <RootNamespace>PlateUpMoreMoney</RootNamespace>
+    <!-- Single source of truth: ../version.txt (also feeds Mod.Version and the Makefile zip name). -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../version.txt').Trim())</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- No default on purpose (keeps local paths out of the repo). Pass -p:GameDir="X:\path\to\PlateUp",
+         set a GameDir environment variable, or build via the Makefile (reads local.mk). -->
+    <ManagedDir>$(GameDir)\PlateUp_Data\Managed</ManagedDir>
+    <ModDir>$(GameDir)\Mods\PlateUpMoreMoney</ModDir>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences;Build">
+    <Error Condition="'$(GameDir)' == ''" Text="GameDir is not set. Use -p:GameDir=&quot;X:\path\to\PlateUp&quot;, a GameDir environment variable, or the Makefile with local.mk." />
+    <Error Condition="!Exists('$(ManagedDir)\KitchenMode.dll')" Text="PlateUp assemblies not found in $(ManagedDir). GameDir must be the folder containing PlateUp.exe." />
+  </Target>
+
+  <ItemGroup>
+    <Reference Include="$(ManagedDir)\KitchenMode.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\Kitchen.Common.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\Kitchen.GameData.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\KitchenMods.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\Unity.Entities.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\Unity.Collections.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Generate Mod.Version from $(Version). -->
+  <Target Name="GenerateVersionConst" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <VersionConstFile>$(IntermediateOutputPath)Mod.Version.g.cs</VersionConstFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(VersionConstFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="namespace PlateUpMoreMoney { public partial class Mod { public const string Version = &quot;$(Version)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(VersionConstFile)" />
+      <FileWrites Include="$(VersionConstFile)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(Deploy)' != 'false'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModDir)" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) to $(ModDir)" />
+  </Target>
+
+</Project>
