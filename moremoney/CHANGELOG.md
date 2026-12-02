@@ -1,3 +1,10 @@
 # Changelog
 
 All notable changes to PlateUp More Money are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-02
+
+### Added
+
+- **Earnings multiplier**: every rise in the restaurant's money is multiplied by a ratio (2× by default). Starting money, the minimum top-up and loaded saves are not multiplied, and spending is never touched.
+- **Config file**: `PlateUpMoreMoney.cfg` next to the DLL (`Ratio = 2`), created on first launch. Fractions and values below 1 are allowed.
