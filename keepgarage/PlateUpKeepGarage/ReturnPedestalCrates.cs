@@ -22,7 +22,10 @@ namespace PlateUpKeepGarage
     ///
     /// Runs in the simulation, i.e. on the host.
     /// </summary>
+    // Before GrantLevelUpgrades: it re-creates any level reward no CUpgrade holds, so it must see
+    // the returned copy, or a level-reward crate would come back twice.
     [UpdateAfter(typeof(BeginRestaurant))]
+    [UpdateBefore(typeof(GrantLevelUpgrades))]
     public class ReturnPedestalCrates : GenericSystemBase, IModSystem
     {
         private EntityQuery _pedestals;
