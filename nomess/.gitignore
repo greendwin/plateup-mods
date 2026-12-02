@@ -1,0 +1,12 @@
+# build
+dist/
+bin/
+obj/
+*.user
+.vs/
+
+# locals
+local.mk
+
+# decompiled game code (regenerate with research/decompile.sh, do not commit)
+research/decompiled/
