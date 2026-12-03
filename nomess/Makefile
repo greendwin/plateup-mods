@@ -14,9 +14,13 @@
 
 CONFIG     ?= Release
 
-# Prefer the per-user .NET SDK; fall back to whatever `dotnet` is on PATH.
-USER_DOTNET := $(subst \,/,$(USERPROFILE))/.dotnet/dotnet.exe
-DOTNET     ?= $(if $(wildcard $(USER_DOTNET)),$(USER_DOTNET),dotnet)
+# .NET SDK: `dotnet` from PATH unless DOTNET is set (local.mk or command line).
+DOTNET     ?= dotnet
+
+# Editors (e.g. VS Code C# Dev Kit) export variables that inject their own MSBuild targets into every
+# build started from their terminal. Those targets may need a newer SDK than the one building, so keep
+# command-line builds independent of the editor.
+unexport CustomAfterMicrosoftCommonTargets CustomBeforeMicrosoftCommonTargets EnableProjectDataOnBuild CSDEVKIT_PROJECTDATA_TASKS_ASSEMBLY
 
 PROJECT    := PlateUpNoMess/PlateUpNoMess.csproj
 # Single source of truth for the version (csproj, Mod.Version and the zip name).
