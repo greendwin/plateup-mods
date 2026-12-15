@@ -10,6 +10,15 @@ namespace PlateUpBlueShop
             return ((index + delta) % count + count) % count;
         }
 
+        /// <summary>Moves without wrapping: auto-repeat stops at the ends of the list.</summary>
+        public static int Clamp(int index, int delta, int count)
+        {
+            if (count <= 0)
+                return 0;
+            int next = index + delta;
+            return next < 0 ? 0 : next >= count ? count - 1 : next;
+        }
+
         /// <summary>Smallest change to <paramref name="top"/> that keeps <paramref name="index"/> visible.</summary>
         public static int ScrollTop(int index, int top, int visible)
         {

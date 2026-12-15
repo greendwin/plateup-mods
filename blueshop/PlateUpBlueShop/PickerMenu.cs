@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using Controllers;
+using Kitchen;
+using KitchenData;
 using UnityEngine;
 
 namespace PlateUpBlueShop
@@ -13,6 +16,14 @@ namespace PlateUpBlueShop
     public class PickerMenu : MonoBehaviour, IInputConsumer
     {
         private const int VisibleRows = 12;
+        // Windows' default keyboard repeat: 500 ms delay, ~30 repeats per second.
+        private const float RepeatDelay = 0.5f;
+        private const float RepeatInterval = 1f / 30f;
+        // Snapshots render a prefab with a camera; spread the first ones over a few frames.
+        private const int IconsPerFrame = 2;
+
+        // Appliance ID -> its picture (null when it has none). The game caches the textures too.
+        private static readonly Dictionary<int, Texture2D> Icons = new Dictionary<int, Texture2D>();
 
         private static PickerMenu _instance;
 
@@ -35,16 +46,11 @@ namespace PlateUpBlueShop
         private InputLock.Lock _lock;
         private int _cursor;
         private int _top;
-
-        private float _diagNext; // DIAG
+        private KeyRepeat _up;
+        private KeyRepeat _down;
 
         private void Update()
         {
-            if (PickerBridge.IsOpen && Time.unscaledTime > _diagNext)
-            {
-                _diagNext = Time.unscaledTime + 1f;
-                Mod.Log($"DIAG menu Update active={_active} entries={PickerBridge.Entries?.Count} closeReq={PickerBridge.CloseRequested} enabled={enabled} go={gameObject.activeInHierarchy}");
-            }
             // The card went away before the menu showed: nothing to close, just free the picker.
             if (!_active && PickerBridge.IsOpen && PickerBridge.CloseRequested)
             {
@@ -55,6 +61,37 @@ namespace PlateUpBlueShop
                 Activate();
             else if (_active && (PickerBridge.CloseRequested || !PickerBridge.IsOpen))
                 Close();
+            if (_active)
+                LoadVisibleIcons();
+        }
+
+        private void LoadVisibleIcons()
+        {
+            var entries = PickerBridge.Entries;
+            int loaded = 0;
+            int end = Mathf.Min(entries.Count, _top + VisibleRows);
+            for (int i = _top; i < end && loaded < IconsPerFrame; i++)
+            {
+                int id = entries[i].Appliance;
+                if (Icons.ContainsKey(id))
+                    continue;
+                Icons[id] = Snapshot(id);
+                loaded++;
+            }
+        }
+
+        private static Texture2D Snapshot(int applianceId)
+        {
+            try
+            {
+                var prefab = GameData.Main.GetPrefab(applianceId);
+                return prefab != null ? PrefabSnapshot.GetSnapshot(prefab) : null;
+            }
+            catch (System.Exception e)
+            {
+                Mod.Log($"No picture for appliance {applianceId}: {e.Message}");
+                return null;
+            }
         }
 
         private void OnDisable()
@@ -71,10 +108,11 @@ namespace PlateUpBlueShop
                 _cursor = 0;
             _top = MenuCursor.ScrollTop(_cursor, 0, VisibleRows);
             _skipFirstInput = true;
+            _up = new KeyRepeat(RepeatDelay, RepeatInterval);
+            _down = new KeyRepeat(RepeatDelay, RepeatInterval);
             LocalInputSourceConsumers.Register(this);
             _lock = InputSourceIdentifier.DefaultInputSource.SetInputLock(_playerId, PlayerLockState.NonPause);
             _active = true;
-            Mod.Log($"DIAG menu active, {PickerBridge.Entries.Count} entries");
         }
 
         /// <summary>
@@ -117,13 +155,19 @@ namespace PlateUpBlueShop
                 Close();
                 return InputConsumerState.Terminated;
             }
-            if (state.MenuUp == ButtonState.Pressed)
-                _cursor = MenuCursor.Move(_cursor, -1, count);
-            else if (state.MenuDown == ButtonState.Pressed)
-                _cursor = MenuCursor.Move(_cursor, 1, count);
+            float dt = Time.unscaledDeltaTime;
+            int up = _up.Update(IsDown(state.MenuUp), dt);
+            int down = _down.Update(IsDown(state.MenuDown), dt);
+            // A single press wraps around the list; auto-repeat stops at its ends.
+            if (up > 0)
+                _cursor = state.MenuUp == ButtonState.Pressed ? MenuCursor.Move(_cursor, -1, count) : MenuCursor.Clamp(_cursor, -up, count);
+            else if (down > 0)
+                _cursor = state.MenuDown == ButtonState.Pressed ? MenuCursor.Move(_cursor, 1, count) : MenuCursor.Clamp(_cursor, down, count);
             _top = MenuCursor.ScrollTop(_cursor, _top, VisibleRows);
             return InputConsumerState.Consumed;
         }
+
+        private static bool IsDown(ButtonState b) => b == ButtonState.Pressed || b == ButtonState.Held;
 
         private static Texture2D _background;
 
@@ -142,12 +186,13 @@ namespace PlateUpBlueShop
 
             var entries = PickerBridge.Entries;
             int fontSize = Mathf.Max(14, Screen.height / 40);
-            float rowHeight = fontSize * 1.5f;
+            float rowHeight = Mathf.Max(fontSize * 1.5f, 36f);
+            float iconSize = rowHeight - 4f;
             float width = fontSize * 22f;
             float height = rowHeight * (VisibleRows + 3);
             var area = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
 
-            var label = new GUIStyle(GUI.skin.label) { fontSize = fontSize };
+            var label = new GUIStyle(GUI.skin.label) { fontSize = fontSize, alignment = TextAnchor.MiddleLeft };
             var right = new GUIStyle(label) { alignment = TextAnchor.MiddleRight };
             var box = new GUIStyle(GUI.skin.box) { fontSize = fontSize };
 
@@ -169,8 +214,14 @@ namespace PlateUpBlueShop
                     var e = entries[i];
                     string marker = i == _cursor ? "> " : "   ";
                     string current = e.Appliance == PickerBridge.CurrentAppliance ? " (current)" : "";
-                    var row = new Rect(x, y + (i - _top) * rowHeight, w, rowHeight);
-                    GUI.Label(row, marker + e.Name + current, label);
+                    float rowY = y + (i - _top) * rowHeight;
+                    float markerWidth = fontSize * 1.2f;
+                    GUI.Label(new Rect(x, rowY, markerWidth, rowHeight), marker, label);
+                    if (Icons.TryGetValue(e.Appliance, out var icon) && icon != null)
+                        GUI.DrawTexture(new Rect(x + markerWidth, rowY + 2f, iconSize, iconSize), icon, ScaleMode.ScaleToFit);
+                    float textX = x + markerWidth + iconSize + fontSize * 0.5f;
+                    var row = new Rect(textX, rowY, x + w - textX, rowHeight);
+                    GUI.Label(row, e.Name + current, label);
                     GUI.Label(row, "$" + e.Price, right);
                 }
             }

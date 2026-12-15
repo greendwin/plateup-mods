@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../PlateUpBlueShop/BlueprintRules.cs" Link="BlueprintRules.cs" />
     <Compile Include="../PlateUpBlueShop/MenuCursor.cs" Link="MenuCursor.cs" />
+    <Compile Include="../PlateUpBlueShop/KeyRepeat.cs" Link="KeyRepeat.cs" />
   </ItemGroup>
 
   <ItemGroup>

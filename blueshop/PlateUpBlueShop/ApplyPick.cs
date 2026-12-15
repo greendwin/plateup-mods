@@ -18,7 +18,6 @@ namespace PlateUpBlueShop
     {
         private EntityQuery _options;
         private EntityQuery _discounts;
-        private int _diagFrames; // DIAG
 
         protected override void Initialise()
         {
@@ -34,8 +33,6 @@ namespace PlateUpBlueShop
                 return;
 
             Entity card = PickerBridge.Card;
-            if (_diagFrames++ < 3)
-                Mod.Log($"DIAG ApplyPick kitchen={Has<SKitchenMarker>()} exists={EntityManager.Exists(card)} bp={EntityManager.Exists(card) && Has<CApplianceBlueprint>(card)} sale={EntityManager.Exists(card) && Has<CForSale>(card)} open={PickerBridge.IsOpen} entries={PickerBridge.Entries?.Count}");
             if (!CardIsValid(card))
             {
                 PickerBridge.Picked = null;
@@ -47,8 +44,6 @@ namespace PlateUpBlueShop
             if (PickerBridge.IsOpen && PickerBridge.Entries == null)
             {
                 PickerBridge.Entries = BuildEntries(card);
-                Mod.Log($"DIAG built {PickerBridge.Entries.Count} entries");
-                _diagFrames = 0;
             }
 
             if (PickerBridge.Picked is PickerEntry picked)
