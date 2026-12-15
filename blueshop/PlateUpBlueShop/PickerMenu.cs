@@ -59,11 +59,14 @@ namespace PlateUpBlueShop
             }
             if (!_active && PickerBridge.IsOpen && PickerBridge.Entries != null)
                 Activate();
-            else if (_active && (PickerBridge.CloseRequested || !PickerBridge.IsOpen))
+            else if (_active && MenuLifecycle.ShouldClose(PickerBridge.CloseRequested, PickerBridge.IsOpen, OwnerPresent()))
                 Close();
             if (_active)
                 LoadVisibleIcons();
         }
+
+        private bool OwnerPresent() =>
+            InputSourceIdentifier.DefaultInputSource?.GetCurrentInputData(_playerId, out _) ?? false;
 
         private void LoadVisibleIcons()
         {
