@@ -1,20 +1,41 @@
+using System;
+using System.Collections.Generic;
 using KitchenMods;
+using PlateUpModLoader.Core;
 using UnityEngine;
 
 namespace PlateUpModLoader
 {
     /// <summary>
     /// Entry point. The game's mod loader (KitchenMods) instantiates every IModInitializer
-    /// and injects every IModSystem found in the DLL; this class only logs that the mod loaded.
+    /// and injects every IModSystem found in the DLL; this class runs startup recovery and logs that the mod loaded.
     /// </summary>
     public partial class Mod : IModInitializer
     {
         public const string Name = "PlateUp Mod Loader";
         // Version is generated from version.txt (see GenerateVersionConst in the csproj).
 
+        internal static ModsFolder Folder;
+        /// <summary>What was on disk when the game started, taken before Recover().</summary>
+        internal static DiskSnapshot LoadedAtStart;
+        /// <summary>Mods that failed during load; filled on the host's first frame.</summary>
+        internal static HashSet<string> FailedAtLoad = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public void PostActivate(KitchenMods.Mod mod)
         {
-            Log($"{Name} {Version} loaded");
+            // A loader failure must never break the game's mod loading.
+            try
+            {
+                Folder = new ModsFolder(FolderModSource.ModsFolder);
+                LoadedAtStart = Folder.Scan();
+                foreach (var line in Folder.Recover())
+                    Log(line);
+                Log($"{Name} {Version} loaded, {LoadedAtStart.Enabled.Count + LoadedAtStart.Disabled.Count} managed folders");
+            }
+            catch (Exception e)
+            {
+                Log($"Startup failed: {e}");
+            }
         }
 
         public void PreInject() { }
