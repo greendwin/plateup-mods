@@ -1,0 +1,3 @@
+id = PlateUpModLoader
+name = PlateUp Mod Loader
+description = Keeps your PlateUp mods updated and lets you manage them in game
