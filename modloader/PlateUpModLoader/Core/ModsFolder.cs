@@ -52,6 +52,8 @@ namespace PlateUpModLoader.Core
                 var name = Path.GetFileName(dir);
                 if (!name.StartsWith(".", StringComparison.Ordinal)) s.Disabled[name] = ReadVersion(dir, name);
             }
+            var loaderDll = Path.Combine(LoaderDir, LoaderId + ".dll");
+            if (File.Exists(loaderDll)) s.LoaderVersion = ReadVersion(LoaderDir, LoaderId);
             s.LeftoverNew.Sort(StringComparer.Ordinal);
             s.LeftoverOld.Sort(StringComparer.Ordinal);
             return s;

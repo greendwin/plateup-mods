@@ -70,6 +70,14 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
+        public void Scan_ReadsLoaderVersion()
+        {
+            Assert.Null(_f.Scan().LoaderVersion);
+            CopyDll(_f.LoaderDir, "PlateUpModLoader");
+            Assert.Equal("1.2.3", _f.Scan().LoaderVersion);
+        }
+
+        [Fact]
         public void Scan_FolderWithoutDllIsZero()
         {
             Directory.CreateDirectory(Path.Combine(_mods, "A"));

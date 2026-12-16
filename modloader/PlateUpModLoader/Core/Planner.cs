@@ -13,7 +13,7 @@ namespace PlateUpModLoader.Core
 
         private static string DiskVersion(DiskSnapshot disk, string id, string loaderVersion)
         {
-            if (IsLoader(id)) return loaderVersion;
+            if (IsLoader(id)) return disk.LoaderVersion ?? loaderVersion;
             return disk.Enabled.TryGetValue(id, out var v) ? v : null;
         }
 
@@ -82,7 +82,7 @@ namespace PlateUpModLoader.Core
                 var row = new ModRow
                 {
                     Id = id, Name = name, Description = description, InstalledVersion = installed, Status = status,
-                    AvailableVersion = entry != null && installed != null && ModVersion.Compare(entry.Version, installed) > 0 ? entry.Version : null,
+                    AvailableVersion = entry != null && (installed == null || ModVersion.Compare(entry.Version, installed) > 0) ? entry.Version : null,
                     Busy = busy != null && busy.Contains(id),
                     Error = errors != null && errors.TryGetValue(id, out var err) ? err : null,
                 };
@@ -93,7 +93,7 @@ namespace PlateUpModLoader.Core
                 cachedVersions != null && (cachedVersions(id) ?? new List<string>()).Any(v => ModVersion.Compare(v, installed) < 0);
 
             var loaderEntry = m?.Find(ModsFolder.LoaderId);
-            var loaderRow = Make(ModsFolder.LoaderId, loaderEntry?.Name ?? LoaderName, loaderEntry?.Description, loaderVersion, loaderEntry, ModStatus.Enabled);
+            var loaderRow = Make(ModsFolder.LoaderId, loaderEntry?.Name ?? LoaderName, loaderEntry?.Description, loaderVersion, loaderEntry, now.LoaderVersion != null && now.LoaderVersion != loaderVersion ? ModStatus.RestartToApply : ModStatus.Enabled);
             if (HasOlderCached(ModsFolder.LoaderId, loaderVersion)) loaderRow.Commands.Add(ModCommand.RollBack);
             rows.Add(loaderRow);
 
@@ -104,17 +104,14 @@ namespace PlateUpModLoader.Core
                 {
                     managed.Add(e.Id);
                     ModRow row = null;
-                    if (now.Enabled.TryGetValue(e.Id, out var ver)) row = EnabledRow(e.Id, ver);
-                    else if (now.Disabled.TryGetValue(e.Id, out var dver)) row = DisabledRow(e.Id, dver);
+                    if (now.Enabled.TryGetValue(e.Id, out var ver)) row = EnabledRow(e, ver);
+                    else if (now.Disabled.TryGetValue(e.Id, out var dver)) row = DisabledRow(e, dver);
                     else if (offers.Contains(e.Id))
                     {
                         row = Make(e.Id, e.Name, e.Description, null, e, ModStatus.New);
                         row.Commands.AddRange(new[] { ModCommand.Install, ModCommand.Dismiss });
                     }
                     if (row == null) continue;
-                    row.Name = e.Name ?? e.Id;
-                    row.Description = e.Description;
-                    row.AvailableVersion = ModVersion.Compare(e.Version, row.InstalledVersion ?? e.Version) > 0 ? e.Version : null;
                     mods.Add(row);
                 }
             }
@@ -129,22 +126,24 @@ namespace PlateUpModLoader.Core
             rows.AddRange(unmanaged.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
             return rows;
 
-            ModRow EnabledRow(string id, string ver)
+            ModRow EnabledRow(ManifestEntry e, string ver)
             {
+                var id = e.Id;
                 var status = ModStatus.Enabled;
                 if (!loadedAtStart.Enabled.TryGetValue(id, out var startVer) || startVer != ver) status = ModStatus.RestartToApply;
                 else if (failedAtLoad != null && failedAtLoad.Contains(id)) status = ModStatus.Failed;
-                var row = Make(id, id, null, ver, null, status);
+                var row = Make(id, e.Name ?? id, e.Description, ver, e, status);
                 row.Commands.Add(ModCommand.Disable);
                 row.Commands.Add(ModCommand.Remove);
                 if (HasOlderCached(id, ver)) row.Commands.Add(ModCommand.RollBack);
                 return row;
             }
 
-            ModRow DisabledRow(string id, string ver)
+            ModRow DisabledRow(ManifestEntry e, string ver)
             {
+                var id = e.Id;
                 var status = loadedAtStart.Enabled.ContainsKey(id) ? ModStatus.RestartToApply : ModStatus.Disabled;
-                var row = Make(id, id, null, ver, null, status);
+                var row = Make(id, e.Name ?? id, e.Description, ver, e, status);
                 row.Commands.Add(ModCommand.Enable);
                 row.Commands.Add(ModCommand.Remove);
                 return row;

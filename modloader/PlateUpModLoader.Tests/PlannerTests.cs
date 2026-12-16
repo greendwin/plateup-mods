@@ -181,5 +181,89 @@ namespace PlateUpModLoader.Tests
             Assert.Equal("PlateUp Mod Loader", rows[0].Name);
             Assert.All(rows.Skip(1), r => { Assert.Equal(ModStatus.NotManaged, r.Status); Assert.Empty(r.Commands); });
         }
+
+        private static ModRow One(Manifest m, LoaderState s, DiskSnapshot start, DiskSnapshot now, string id, ISet<string> failed = null, Func<string, List<string>> cache = null) =>
+            Planner.Rows(m, s, start, now, failed ?? None, cache ?? NoCache, "0.1.0", None, NoErrors).Single(r => r.Id == id);
+
+        [Fact]
+        public void Rows_NewRowCarriesOfferedVersion() =>
+            Assert.Equal("0.3.0", One(M(("A", "0.3.0", null)), new LoaderState(), Disk(), Disk(), "A").AvailableVersion);
+
+        [Fact]
+        public void Rows_InstalledSinceStart_RestartToApplyWithEnabledCommands()
+        {
+            var r = One(M(("A", "0.1.0", null)), new LoaderState(), Disk(), Disk(D(("A", "0.1.0"))), "A");
+            Assert.Equal(ModStatus.RestartToApply, r.Status);
+            Assert.Equal(new[] { ModCommand.Disable, ModCommand.Remove }, r.Commands);
+        }
+
+        [Fact]
+        public void Rows_ReEnabledSameSession_IsEnabled()
+        {
+            var start = Disk(D(("A", "0.1.0")));
+            Assert.Equal(ModStatus.Enabled, One(M(("A", "0.1.0", null)), new LoaderState(), start, Disk(D(("A", "0.1.0"))), "A").Status);
+            Assert.False(Planner.RestartPending(start, Disk(D(("A", "0.1.0")))));
+        }
+
+        [Fact]
+        public void Rows_FailedWithChangedVersion_IsRestartToApply() =>
+            Assert.Equal(ModStatus.RestartToApply,
+                One(M(("A", "0.2.0", null)), new LoaderState(), Disk(D(("A", "0.1.0"))), Disk(D(("A", "0.2.0"))), "A", Set("A")).Status);
+
+        [Fact]
+        public void Rows_RollBackAbsentWhenOnlyNewerCached()
+        {
+            var now = Disk(D(("A", "0.2.0")));
+            var r = One(M(("A", "0.2.0", null)), new LoaderState(), now, now, "A", null, id => new List<string> { "0.2.0", "0.3.0" });
+            Assert.DoesNotContain(ModCommand.RollBack, r.Commands);
+        }
+
+        [Fact]
+        public void Rows_LoaderNamedFolderOnDisk_NoDuplicate()
+        {
+            var now = Disk(D(("plateupmodloader", "0.1.0")));
+            var rows = Planner.Rows(null, new LoaderState(), now, now, None, NoCache, "0.1.0", None, NoErrors);
+            Assert.Single(rows);
+        }
+
+        [Fact]
+        public void HeldAndDismissed_AreIndependent()
+        {
+            var s = new LoaderState(); s.Held["A"] = "0.2.0"; s.Dismissed["A"] = "0.2.0";
+            var m = M(("A", "0.2.0", null));
+            Assert.Empty(Planner.Offers(m, s, Disk(), "0.1.0"));
+            Assert.Empty(Planner.AutoUpdates(m, s, Disk(D(("A", "0.1.0"))), "0.1.0", None));
+            s.Held.Clear();
+            Assert.Single(Planner.AutoUpdates(m, s, Disk(D(("A", "0.1.0"))), "0.1.0", None));
+            s.Dismissed.Clear(); s.Held["A"] = "0.2.0";
+            Assert.Single(Planner.Offers(m, s, Disk(), "0.1.0"));
+        }
+
+        [Fact]
+        public void RestartPending_NewlyEnabledAndRemoved()
+        {
+            Assert.True(Planner.RestartPending(Disk(), Disk(D(("A", "0.1.0")))));
+            Assert.True(Planner.RestartPending(Disk(D(("A", "0.1.0"))), Disk()));
+        }
+
+        [Fact]
+        public void AutoUpdates_LoaderAlreadyStagedOnDisk_NotReplanned()
+        {
+            var disk = Disk(); disk.LoaderVersion = "0.2.0";
+            Assert.Empty(Planner.AutoUpdates(M((L, "0.2.0", null)), new LoaderState(), disk, "0.1.0", None));
+            disk.LoaderVersion = "0.1.5";
+            Assert.Single(Planner.AutoUpdates(M((L, "0.2.0", null)), new LoaderState(), disk, "0.1.0", None));
+        }
+
+        [Fact]
+        public void Rows_LoaderStagedSelfUpdate_ShowsRestartToApply()
+        {
+            var now = Disk(); now.LoaderVersion = "0.2.0";
+            var r = One(M((L, "0.2.0", null)), new LoaderState(), Disk(), now, L);
+            Assert.Equal(ModStatus.RestartToApply, r.Status);
+            Assert.Equal("0.1.0", r.InstalledVersion);
+            now.LoaderVersion = "0.1.0";
+            Assert.Equal(ModStatus.Enabled, One(M((L, "0.1.0", null)), new LoaderState(), Disk(), now, L).Status);
+        }
     }
 }
