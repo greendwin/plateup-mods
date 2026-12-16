@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <!-- Byte-identical DLLs from any checkout path and commit, so the release script can compare hashes. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <!-- SourceLink embeds the checkout path (not covered by PathMap) and the commit hash in the PDB / version. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

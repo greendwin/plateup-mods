@@ -1,0 +1,3 @@
+id = PlateUpBlueShop
+name = PlateUp Blue Shop
+description = Ping a blueprint card to pick any basic blueprint from a list
