@@ -15,8 +15,8 @@ namespace PlateUpModLoader.Core
     {
         public const int SupportedSchema = 1;
 
-        private static readonly Regex IdPattern = new Regex("^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant);
-        private static readonly Regex ShaPattern = new Regex("^[0-9A-Fa-f]{64}$", RegexOptions.CultureInvariant);
+        private static readonly Regex IdPattern = new Regex(@"\A[A-Za-z0-9_]+\z", RegexOptions.CultureInvariant);
+        private static readonly Regex ShaPattern = new Regex(@"\A[0-9A-Fa-f]{64}\z", RegexOptions.CultureInvariant);
 
         public int Schema;
         public string Bundle;
@@ -94,7 +94,8 @@ namespace PlateUpModLoader.Core
         }
 
         private static string Str(JToken t) => t != null && t.Type == JTokenType.String ? (string)t : null;
-        private static int Int(JToken t) => t != null && t.Type == JTokenType.Integer ? (int)Math.Max(Math.Min((long)t, int.MaxValue), int.MinValue) : 0;
-        private static long Long(JToken t) => t != null && t.Type == JTokenType.Integer ? (long)t : 0;
+        // Out-of-range integers (parsed as BigInteger) count as 0, i.e. invalid.
+        private static int Int(JToken t) => Long(t) is var n && n >= int.MinValue && n <= int.MaxValue ? (int)n : 0;
+        private static long Long(JToken t) => t is JValue v && v.Type == JTokenType.Integer && v.Value is long l ? l : 0;
     }
 }

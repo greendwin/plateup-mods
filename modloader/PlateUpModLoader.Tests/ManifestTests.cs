@@ -12,8 +12,8 @@ namespace PlateUpModLoader.Tests
         private static string Entry(string id, string url = "https://example.com/x.zip", string sha = null, string version = "0.1.0", long size = 12345, bool minLoader = true)
         {
             sha = sha ?? Sha;
-            return "{ \"id\": \"" + id.Replace("\\", "\\\\") + "\", \"name\": \"N\", \"version\": \"" + version + "\", \"description\": \"d\", \"url\": \"" + url
-                + "\", \"sha256\": \"" + sha + "\", \"size\": " + size + ", \"dllSha256\": \"" + DllSha + "\""
+            return "{ \"id\": \"" + id.Replace("\\", "\\\\").Replace("\n", "\\n") + "\", \"name\": \"N\", \"version\": \"" + version + "\", \"description\": \"d\", \"url\": \"" + url
+                + "\", \"sha256\": \"" + sha.Replace("\n", "\\n") + "\", \"size\": " + size + ", \"dllSha256\": \"" + DllSha + "\""
                 + (minLoader ? ", \"minLoader\": \"0.1.0\"" : "") + " }";
         }
 
@@ -47,7 +47,7 @@ namespace PlateUpModLoader.Tests
         [Fact]
         public void Manifest_RejectsUnsafeIds()
         {
-            var json = Wrap(Entry("../x"), Entry("a\\b"), Entry(".hidden"), Entry(""), Entry("Good_1"));
+            var json = Wrap(Entry("../x"), Entry("a\\b"), Entry(".hidden"), Entry(""), Entry("x\n"), Entry("Good_1"));
             Assert.True(Manifest.TryParse(json, out var m, out var err));
             Assert.Equal("Good_1", Assert.Single(m.Mods).Id);
             Assert.NotNull(err);
@@ -76,6 +76,23 @@ namespace PlateUpModLoader.Tests
             var json = Wrap(Entry("A", url: "http://example.com/a.zip"), Entry("B", sha: new string('a', 63)), Entry("C"));
             Assert.True(Manifest.TryParse(json, out var m, out var err));
             Assert.Equal(new[] { "C" }, m.Mods.Select(x => x.Id).ToArray());
+            Assert.NotNull(err);
+        }
+
+        [Fact]
+        public void Manifest_DropsShaWithTrailingNewline()
+        {
+            var json = Wrap(Entry("A", sha: Sha + "\n"), Entry("B"));
+            Assert.True(Manifest.TryParse(json, out var m, out _));
+            Assert.Equal("B", Assert.Single(m.Mods).Id);
+        }
+
+        [Fact]
+        public void Manifest_DropsOutOfRangeSize()
+        {
+            var json = Wrap(Entry("A").Replace("\"size\": 12345", "\"size\": 100000000000000000000000000000"), Entry("B"));
+            Assert.True(Manifest.TryParse(json, out var m, out var err));
+            Assert.Equal("B", Assert.Single(m.Mods).Id);
             Assert.NotNull(err);
         }
 
