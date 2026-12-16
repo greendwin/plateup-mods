@@ -45,17 +45,31 @@ namespace PlateUpModLoader
             // SPIKE (Task 8): replaced by Updater in Task 9
             try
             {
-                if (UnityEngine.InputSystem.Keyboard.current?.f7Key.wasPressedThisFrame == true)
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                if (kb == null)
+                {
+                    if (!_noKeyboardLogged) { _noKeyboardLogged = true; Mod.Log("InputSystem Keyboard.current is null (not available)"); }
+                }
+                else if (kb.f7Key.wasPressedThisFrame)
                     Mod.Log("F7 pressed (InputSystem)");
             }
-            catch (Exception e) { Mod.Log("InputSystem F7 check failed: " + e.Message); }
+            catch (Exception e)
+            {
+                if (!_inputSystemFailLogged) { _inputSystemFailLogged = true; Mod.Log("InputSystem F7 check failed: " + e.Message); }
+            }
             try
             {
                 if (Input.GetKeyDown(KeyCode.F7))
                     Mod.Log("F7 pressed (legacy Input)");
             }
-            catch (Exception e) { Mod.Log("Legacy Input F7 check failed: " + e.Message); }
+            catch (Exception e)
+            {
+                if (!_legacyFailLogged) { _legacyFailLogged = true; Mod.Log("Legacy Input F7 check failed: " + e.Message); }
+            }
         }
+
+        // SPIKE (Task 8): log each input-API problem once, not every frame.
+        private static bool _noKeyboardLogged, _inputSystemFailLogged, _legacyFailLogged;
 
         // Other mods' PostActivate may run after ours, so the failed set is read on the first frame.
         private static void CollectFailedAtLoad()
