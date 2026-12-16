@@ -225,13 +225,62 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
-        public void Recover_OddFolderNamesDoNotCrash()
+        public void Recover_OddFolderNamesAreSkipped()
         {
-            Directory.CreateDirectory(Path.Combine(_mods, ".new"));
-            Directory.CreateDirectory(Path.Combine(_mods, "..old"));
-            Directory.CreateDirectory(Path.Combine(_mods, "Plain"));
-            _f.Recover();
-            _f.Scan();
+            foreach (var n in new[] { ".new", "..old", "...new", "....new", "....old", "Plain" })
+                Directory.CreateDirectory(Path.Combine(_mods, n));
+            File.WriteAllText(Path.Combine(_root, "sentinel.txt"), "s");
+            var log = _f.Recover();
+            var s = _f.Scan();
+            Assert.Empty(log);
+            Assert.Empty(s.LeftoverNew);
+            Assert.Empty(s.LeftoverOld);
+            foreach (var n in new[] { ".new", "..old", "...new", "....new", "....old", "Plain" })
+                Assert.True(Directory.Exists(Path.Combine(_mods, n)), n);
+            Assert.True(Directory.Exists(_mods));
+            Assert.True(File.Exists(Path.Combine(_root, "sentinel.txt")));
+        }
+
+        [Theory]
+        [InlineData("Mods/A//x.dll")]
+        [InlineData("Mods/A///srv/s/x.dll")]
+        [InlineData("C:/x.dll")]
+        [InlineData("Mods/A/x:ads")]
+        [InlineData("/Mods/A/x.dll")]
+        [InlineData("Mods/A/./x.dll")]
+        [InlineData("Mods\\A\\\\x.dll")]
+        public void InstallZip_RejectsPathTricks(string evil)
+        {
+            CopyDll(Path.Combine(_mods, "A"), "A");
+            var before = File.ReadAllBytes(Path.Combine(_mods, "A", "A.dll"));
+            var rootBefore = Directory.GetFileSystemEntries(_root).Length;
+            var zip = MakeZip("evil.zip", ("Mods/A/A.dll", DllBytes()), (evil, B("e")));
+            var rootWithZip = Directory.GetFileSystemEntries(_root).Length;
+
+            Assert.Throws<InvalidDataException>(() => _f.InstallZip("A", zip));
+
+            Assert.Equal(before, File.ReadAllBytes(Path.Combine(_mods, "A", "A.dll")));
+            Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_mods, "A")));
+            Assert.Equal(new[] { "A" }, Directory.GetDirectories(_mods).Select(Path.GetFileName).ToArray());
+            Assert.Equal(rootWithZip, Directory.GetFileSystemEntries(_root).Length);
+            Assert.True(rootWithZip > rootBefore);
+            Assert.False(File.Exists(Path.Combine(Path.GetPathRoot(_root), "x.dll")));
+            Assert.False(File.Exists(Path.Combine(Path.GetPathRoot(_root), "evil.dll")));
+        }
+
+        [Fact]
+        public void Remove_LoaderCaseVariantThrows()
+        {
+            Directory.CreateDirectory(_f.LoaderDir);
+            Assert.Throws<InvalidOperationException>(() => _f.Remove("plateupmodloader"));
+            Assert.True(Directory.Exists(_f.LoaderDir));
+        }
+
+        [Fact]
+        public void Scan_LoaderCaseVariantIsNotListed()
+        {
+            Directory.CreateDirectory(Path.Combine(_mods, "plateupmodloader"));
+            Assert.Empty(_f.Scan().Enabled);
         }
 
         [Fact]

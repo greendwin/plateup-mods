@@ -44,7 +44,7 @@ namespace PlateUpModLoader.Core
                     if (TryLeftoverId(name, ".new", out var n)) s.LeftoverNew.Add(n);
                     else if (TryLeftoverId(name, ".old", out var o)) s.LeftoverOld.Add(o);
                 }
-                else if (name != LoaderId)
+                else if (!IsLoader(name))
                     s.Enabled[name] = ReadVersion(dir, name);
             }
             foreach (var dir in SubDirs(DisabledDir))
@@ -79,7 +79,9 @@ namespace PlateUpModLoader.Core
             id = null;
             if (folderName.Length <= 1 + suffix.Length || !folderName.EndsWith(suffix, StringComparison.Ordinal)) return false;
             id = folderName.Substring(1, folderName.Length - 1 - suffix.Length);
-            return true;
+            if (IsSafeId(id)) return true;
+            id = null;
+            return false;
         }
 
         // ---- install --------------------------------------------------------------------
@@ -90,7 +92,8 @@ namespace PlateUpModLoader.Core
             var newDir = Path.Combine(ModsDir, "." + id + ".new");
             var oldDir = Path.Combine(ModsDir, "." + id + ".old");
             var target = Path.Combine(ModsDir, id);
-            var isLoader = id == LoaderId;
+            var isLoader = IsLoader(id);
+            if (isLoader) id = LoaderId;
             var written = new List<string>();
             try
             {
@@ -105,14 +108,14 @@ namespace PlateUpModLoader.Core
                         {
                             var tmp = Path.Combine(LoaderDir, e.Rel + ".new");
                             written.Add(tmp);
-                            Extract(e.Entry, tmp);
+                            Extract(e.Entry, tmp, LoaderDir);
                         }
                     }
                     else
                     {
                         DeleteDir(newDir);
                         Directory.CreateDirectory(newDir);
-                        foreach (var e in entries) Extract(e.Entry, Path.Combine(newDir, e.Rel.Replace('/', Path.DirectorySeparatorChar)));
+                        foreach (var e in entries) Extract(e.Entry, Path.Combine(newDir, e.Rel.Replace('/', Path.DirectorySeparatorChar)), newDir);
                     }
                 }
             }
@@ -142,7 +145,8 @@ namespace PlateUpModLoader.Core
                 DeleteDir(newDir);
                 throw;
             }
-            DeleteDir(oldDir);
+            try { DeleteDir(oldDir); }
+            catch (Exception) { } // installed already; Recover deletes it at the next start
         }
 
         private void SwapLoaderFiles(List<string> newFiles)
@@ -170,10 +174,8 @@ namespace PlateUpModLoader.Core
             {
                 var name = entry.FullName.Replace('\\', '/');
                 if (name.EndsWith("/", StringComparison.Ordinal)) continue;
-                if (name.StartsWith("/", StringComparison.Ordinal) || Path.IsPathRooted(name))
-                    throw new InvalidDataException("Zip entry is rooted: " + entry.FullName);
                 var segments = name.Split('/');
-                if (segments.Any(seg => seg == ".." || seg.IndexOf(':') >= 0))
+                if (Path.IsPathRooted(name) || segments.Any(seg => seg.Length == 0 || seg == "." || seg == ".." || seg.IndexOf(':') >= 0))
                     throw new InvalidDataException("Zip entry escapes its folder: " + entry.FullName);
                 if (!name.StartsWith(prefix, StringComparison.Ordinal))
                     throw new InvalidDataException("Zip entry is outside " + prefix + ": " + entry.FullName);
@@ -184,8 +186,11 @@ namespace PlateUpModLoader.Core
             return items;
         }
 
-        private static void Extract(ZipArchiveEntry entry, string dest)
+        private static void Extract(ZipArchiveEntry entry, string dest, string baseDir)
         {
+            var root = Path.GetFullPath(baseDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!Path.GetFullPath(dest).StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Zip entry escapes its folder: " + entry.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
             using (var src = entry.Open())
             using (var dst = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -215,7 +220,7 @@ namespace PlateUpModLoader.Core
 
         public void Remove(string id)
         {
-            if (id == LoaderId) throw new InvalidOperationException("The loader cannot remove itself.");
+            if (IsLoader(id)) throw new InvalidOperationException("The loader cannot remove itself.");
             CheckId(id);
             DeleteDir(Path.Combine(ModsDir, id));
             DeleteDir(Path.Combine(DisabledDir, id));
@@ -325,11 +330,15 @@ namespace PlateUpModLoader.Core
 
         // ---- helpers --------------------------------------------------------------------
 
+        private static bool IsLoader(string id) => string.Equals(id, LoaderId, StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsSafeId(string id) =>
+            !string.IsNullOrEmpty(id) && !id.StartsWith(".", StringComparison.Ordinal) &&
+            id.IndexOfAny(new[] { '/', '\\', ':' }) < 0 && !id.Contains("..");
+
         private static void CheckId(string id)
         {
-            if (string.IsNullOrEmpty(id) || id.StartsWith(".", StringComparison.Ordinal) ||
-                id.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || id.Contains(".."))
-                throw new ArgumentException("Unsafe mod id: " + id, nameof(id));
+            if (!IsSafeId(id)) throw new ArgumentException("Unsafe mod id: " + id, nameof(id));
         }
 
         private static void DeleteDir(string dir)
