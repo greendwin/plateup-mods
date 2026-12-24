@@ -40,6 +40,7 @@ namespace PlateUpModLoader
         }
 
         private Updater _updater;
+        private List<ModRow> _rows = new List<ModRow>(); // what the window lists, refreshed before every use
         private bool _open;
         private bool _hasPlayer;
         private bool _skipFirstInput;
@@ -128,8 +129,8 @@ namespace PlateUpModLoader
                 return InputConsumerState.Terminated;
             }
 
-            int count = _updater.Rows.Count + 1;
-            ClampSelection();
+            RefreshRows();
+            int count = _rows.Count + 1;
             float dt = Time.unscaledDeltaTime;
             int up = _up.Update(IsDown(state.MenuUp), dt);
             int down = _down.Update(IsDown(state.MenuDown), dt);
@@ -149,7 +150,7 @@ namespace PlateUpModLoader
             if (state.IsAdvancingMenu || state.InteractAction == ButtonState.Pressed)
             {
                 if (_row == count - 1) _updater.CheckNow();
-                else if (commands.Count > 0) _updater.Run(_updater.Rows[_row].Id, commands[_action]);
+                else if (commands.Count > 0) _updater.Run(_rows[_row].Id, commands[_action]);
             }
             return InputConsumerState.Consumed;
         }
@@ -159,123 +160,226 @@ namespace PlateUpModLoader
         private static readonly List<ModCommand> NoCommands = new List<ModCommand>();
 
         private List<ModCommand> SelectedCommands() =>
-            _row < _updater.Rows.Count ? _updater.Rows[_row].Commands : NoCommands;
+            _row < _rows.Count ? _rows[_row].Commands : NoCommands;
 
         /// <summary>The rows and their commands change while the window is open.</summary>
-        private void ClampSelection()
+        private void RefreshRows()
         {
-            _row = MenuCursor.Clamp(_row, 0, _updater.Rows.Count + 1);
+            _rows = _updater.Rows.FindAll(IsWorthShowing);
+            _row = MenuCursor.Clamp(_row, 0, _rows.Count + 1);
             _action = RowCursor.ClampAction(_action, SelectedCommands().Count);
         }
 
+        /// <summary>The title already names the loader and its version, so its own row shows only when there is more to say.</summary>
+        private static bool IsWorthShowing(ModRow row) =>
+            row.Id != ModsFolder.LoaderId || row.Status != ModStatus.Enabled || row.Busy || row.Error != null
+            || row.AvailableVersion != null || row.Commands.Count > 0;
+
         // ---- drawing --------------------------------------------------------------------
 
-        private static Texture2D _background, _selection;
+        private static readonly Color PanelColor = new Color(0.09f, 0.10f, 0.13f, 0.98f);
+        private static readonly Color CardColor = new Color(0.14f, 0.155f, 0.195f);
+        private static readonly Color SelectedCardColor = new Color(0.19f, 0.22f, 0.29f);
+        private static readonly Color ButtonColor = new Color(0.24f, 0.265f, 0.33f);
+        private static readonly Color PrimaryButtonColor = new Color(0.16f, 0.40f, 0.72f);
+        private static readonly Color TextColor = new Color(0.95f, 0.95f, 0.97f);
+        private static readonly Color MutedColor = new Color(0.64f, 0.67f, 0.74f);
+        private static readonly Color Green = new Color(0.42f, 0.85f, 0.50f);
+        private static readonly Color Amber = new Color(1f, 0.76f, 0.30f);
+        private static readonly Color Blue = new Color(0.47f, 0.75f, 1f);
+        private static readonly Color Red = new Color(1f, 0.47f, 0.43f);
 
-        private static Texture2D Solid(Color color)
+        private GUIStyle _bold, _text, _centered;
+        private int _styledFor;
+        private float _statusWidth, _buttonWidth;
+
+        /// <summary>Two sizes only: bold for names, and one slightly smaller for everything else.</summary>
+        private void EnsureStyles(int font)
         {
-            var t = new Texture2D(1, 1);
-            t.SetPixel(0, 0, color);
-            t.Apply();
-            return t;
+            if (_styledFor == font) return;
+            _styledFor = font;
+            _bold = new GUIStyle
+            {
+                font = GUI.skin.font, fontSize = font, fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip,
+            };
+            _bold.normal.textColor = Color.white; // Label() tints it
+            _text = new GUIStyle(_bold) { fontSize = Mathf.RoundToInt(font * 0.86f), fontStyle = FontStyle.Normal };
+            _centered = new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
+
+            // Columns as wide as their longest text, so they line up and don't move when a row changes.
+            _statusWidth = Width(_text, "Working...");
+            foreach (ModStatus status in Enum.GetValues(typeof(ModStatus)))
+                _statusWidth = Mathf.Max(_statusWidth, Width(_text, Text(status)));
+            _statusWidth += font * 1.2f;
+            _buttonWidth = 0f;
+            foreach (ModCommand command in Enum.GetValues(typeof(ModCommand)))
+                _buttonWidth = Mathf.Max(_buttonWidth, Width(_text, Text(command)));
+            _buttonWidth += font * 1.2f;
         }
 
         private void OnGUI()
         {
             if (!_open) return;
-            if (_background == null) _background = Solid(new Color(0.08f, 0.08f, 0.1f, 1f));
-            if (_selection == null) _selection = Solid(new Color(0.2f, 0.24f, 0.34f, 1f));
-            ClampSelection();
+            RefreshRows();
 
-            var rows = _updater.Rows;
-            int font = Mathf.Max(14, Screen.height / 40);
-            int smallFont = Mathf.Max(11, font * 7 / 10);
-            float line = font * 1.5f;
-            float rowHeight = line + smallFont * 1.6f + font * 0.3f;
-            float chrome = line * 3.4f; // the header, the footer and the margins
-            _visible = Mathf.Clamp(Mathf.FloorToInt((Screen.height * 0.94f - chrome) / rowHeight), 1, MaxVisibleRows);
-            _top = Mathf.Clamp(_top, 0, Mathf.Max(0, rows.Count - _visible));
-            float width = Mathf.Min(font * 44f, Screen.width * 0.96f);
-            float height = chrome + rowHeight * Mathf.Min(_visible, Mathf.Max(1, rows.Count));
-            var area = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
+            int font = Mathf.Max(14, Screen.height / 46);
+            EnsureStyles(font);
 
-            var name = new GUIStyle(GUI.skin.label) { fontSize = font, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
-            var small = new GUIStyle(name) { fontSize = smallFont };
-            small.normal.textColor = new Color(0.75f, 0.75f, 0.78f);
-            var error = new GUIStyle(small);
-            error.normal.textColor = new Color(1f, 0.42f, 0.38f);
-            var button = new GUIStyle(GUI.skin.button) { fontSize = smallFont };
+            float pad = font, gap = font * 0.5f;
+            float line = font * 1.35f, controlHeight = font * 1.7f;
+            float cardHeight = line * 2f + gap * 1.2f, rowStep = cardHeight + gap * 0.7f;
+            float header = pad + controlHeight + gap, footer = gap + controlHeight + pad;
+
+            _visible = Mathf.Clamp(Mathf.FloorToInt((Screen.height * 0.94f - header - footer) / rowStep), 1, MaxVisibleRows);
+            _top = Mathf.Clamp(_top, 0, Mathf.Max(0, _rows.Count - _visible));
+
+            int slots = 2;
+            foreach (var row in _rows) slots = Mathf.Max(slots, row.Commands.Count);
+            float buttonsWidth = slots * _buttonWidth + (slots - 1) * gap;
+            float width = Mathf.Min(2f * pad + font * 29f + _statusWidth + buttonsWidth + 4f * gap, Screen.width * 0.96f);
+            float height = header + rowStep * Mathf.Min(_visible, Mathf.Max(1, _rows.Count)) + footer;
+            var area = new Rect(Mathf.Round((Screen.width - width) / 2f), Mathf.Round((Screen.height - height) / 2f), width, height);
+            float x = area.x + pad, w = width - 2f * pad;
 
             // Clicks run after drawing, because a command replaces the rows.
             Action click = null;
 
-            GUI.DrawTexture(area, _background);
-            GUI.Box(area, GUIContent.none);
-            float x = area.x + font, w = area.width - 2f * font;
+            Fill(area, PanelColor, font * 0.6f);
 
-            string title = $"{Mod.Name} {Mod.Version}";
-            if (_updater.BadgeText != Badge.Label(0, false)) title += "   " + _updater.BadgeText;
-            float closeWidth = font * 4f;
-            GUI.Label(new Rect(x, area.y + line * 0.2f, w - closeWidth, line), title, name);
-            if (GUI.Button(new Rect(x + w - closeWidth, area.y + line * 0.25f, closeWidth, line * 0.9f), "Close", button)) click = Hide;
+            // Header: the title, what is pending, Close.
+            float y = area.y + pad;
+            string title = Mod.Name;
+            float titleWidth = Width(_bold, title), versionWidth = Width(_text, Mod.Version);
+            Label(new Rect(x, y, titleWidth, controlHeight), title, _bold, TextColor);
+            Label(new Rect(x + titleWidth + gap, y, versionWidth, controlHeight), Mod.Version, _text, MutedColor);
+            float noteX = x + titleWidth + versionWidth + gap * 4f;
+            if (_updater.BadgeText != Badge.Label(0, false))
+                Label(new Rect(noteX, y, x + w - _buttonWidth - gap - noteX, controlHeight), Pending(_updater.BadgeText), _text, Amber);
+            if (Button(new Rect(x + w - _buttonWidth, y, _buttonWidth, controlHeight), "Close", ButtonColor, true, false)) click = Hide;
 
-            float y = area.y + line * 1.4f;
+            y = area.y + header;
             if (Event.current.type == EventType.ScrollWheel && area.Contains(Event.current.mousePosition))
             {
-                _top = Mathf.Clamp(_top + (Event.current.delta.y > 0 ? 1 : -1), 0, Mathf.Max(0, rows.Count - _visible));
+                _top = Mathf.Clamp(_top + (Event.current.delta.y > 0 ? 1 : -1), 0, Mathf.Max(0, _rows.Count - _visible));
                 Event.current.Use();
             }
 
-            int end = Mathf.Min(rows.Count, _top + _visible);
+            if (_rows.Count == 0)
+                Label(new Rect(x, y, w, cardHeight), "The list of mods is not here yet.", _text, MutedColor);
+
+            int end = Mathf.Min(_rows.Count, _top + _visible);
             for (int i = _top; i < end; i++)
             {
-                var row = rows[i];
-                var rect = new Rect(x, y + (i - _top) * rowHeight, w, rowHeight);
+                var row = _rows[i];
+                var card = new Rect(x, y + (i - _top) * rowStep, w, cardHeight);
                 bool selected = _hasPlayer && i == _row;
-                if (selected) GUI.DrawTexture(rect, _selection);
+                Fill(card, selected ? SelectedCardColor : CardColor, font * 0.35f);
 
-                // Buttons, right to left.
-                float buttonWidth = smallFont * 6f, gap = smallFont * 0.4f, right = rect.xMax - gap;
-                for (int c = row.Commands.Count - 1; c >= 0; c--)
+                // Right: the commands, each in its own slot so the same command lines up between rows.
+                float buttonsX = card.xMax - gap - buttonsWidth;
+                float controlY = card.y + (cardHeight - controlHeight) / 2f;
+                for (int c = 0; c < row.Commands.Count; c++)
                 {
                     var command = row.Commands[c];
-                    right -= buttonWidth;
-                    if (DrawButton(new Rect(right, rect.y + (rowHeight - line) / 2f, buttonWidth, line), Text(command), button,
-                        !row.Busy, selected && c == _action))
+                    var rect = new Rect(buttonsX + c * (_buttonWidth + gap), controlY, _buttonWidth, controlHeight);
+                    var color = command == ModCommand.Install || command == ModCommand.Enable ? PrimaryButtonColor : ButtonColor;
+                    if (Button(rect, Text(command), color, !row.Busy, selected && c == _action))
                         click = () => _updater.Run(row.Id, command);
-                    right -= gap;
                 }
 
-                float textX = rect.x + gap, textWidth = right - textX, nameWidth = textWidth * 0.5f;
-                GUI.Label(new Rect(textX, rect.y, nameWidth, line), row.Name, name);
-                GUI.Label(new Rect(textX + nameWidth, rect.y, textWidth - nameWidth, line), Versions(row) + "   " + (row.Busy ? "Working..." : Text(row.Status)), small);
-                GUI.Label(new Rect(textX, rect.y + line, textWidth, smallFont * 1.6f), row.Error ?? row.Description ?? "", row.Error != null ? error : small);
-            }
-            if (rows.Count > _visible)
-                GUI.Label(new Rect(x, area.yMax - line * 1.9f, w, smallFont * 1.6f), $"{_top + 1}-{end} of {rows.Count}", small);
+                // Middle: the status.
+                var statusColor = row.Busy ? Blue : ColorOf(row.Status);
+                var pill = new Rect(buttonsX - gap * 1.5f - _statusWidth, card.y + (cardHeight - line) / 2f, _statusWidth, line);
+                Fill(pill, new Color(statusColor.r, statusColor.g, statusColor.b, 0.16f), line / 2f);
+                Label(pill, row.Busy ? "Working..." : Text(row.Status), _centered, statusColor);
 
-            float footer = area.yMax - line * 1.2f, checkWidth = smallFont * 8f;
-            bool canCheck = !_updater.IsChecking && !Updater.DayInProgress;
-            if (DrawButton(new Rect(x + w - checkWidth, footer, checkWidth, line), _updater.IsChecking ? "Checking..." : "Check now", button,
-                canCheck, _hasPlayer && _row == rows.Count))
+                // Left: the name with its version, and the description or the last error below.
+                float textX = card.x + gap * 1.5f, textWidth = pill.x - gap - textX;
+                string name = ShortName(row.Name), about = row.Error ?? row.Description;
+                float nameY = string.IsNullOrEmpty(about) ? card.y + (cardHeight - line) / 2f : card.y + gap * 0.6f;
+                float nameWidth = Mathf.Min(Width(_bold, name), textWidth);
+                bool here = row.Status != ModStatus.NotInstalled && row.Status != ModStatus.Disabled;
+                Label(new Rect(textX, nameY, nameWidth, line), name, _bold, here ? TextColor : MutedColor);
+                Label(new Rect(textX + nameWidth + gap, nameY, Mathf.Max(0f, textWidth - nameWidth - gap), line), Versions(row), _text,
+                    row.InstalledVersion != null && row.AvailableVersion != null ? Blue : MutedColor);
+                if (!string.IsNullOrEmpty(about))
+                    Label(new Rect(textX, nameY + line, textWidth, line), about, _text, row.Error != null ? Red : MutedColor);
+            }
+
+            // Footer: the last check, its error, Check now.
+            y = area.yMax - pad - controlHeight;
+            string checkText = _updater.IsChecking ? "Checking..." : "Check now";
+            float checkWidth = Mathf.Max(_buttonWidth, Width(_text, "Checking...") + font * 1.2f);
+            if (Button(new Rect(x + w - checkWidth, y, checkWidth, controlHeight), checkText, ButtonColor,
+                !_updater.IsChecking && !Updater.DayInProgress, _hasPlayer && _row == _rows.Count))
                 click = _updater.CheckNow;
-            string checkedAt = _updater.LastCheckUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "never";
-            string status = "Last check: " + checkedAt + (_updater.LastError == null ? "" : " | " + _updater.LastError);
-            GUI.Label(new Rect(x, footer, w - checkWidth - font, line), status, _updater.LastError == null ? small : error);
+            string checkedAt = "Last check: " + LastCheck(_updater.LastCheckUtc);
+            if (_rows.Count > _visible) checkedAt = $"{_top + 1}-{end} of {_rows.Count}     " + checkedAt;
+            float checkedWidth = Width(_text, checkedAt);
+            Label(new Rect(x, y, checkedWidth, controlHeight), checkedAt, _text, MutedColor);
+            if (_updater.LastError != null)
+                Label(new Rect(x + checkedWidth + gap * 2f, y, Mathf.Max(0f, w - checkedWidth - checkWidth - gap * 4f), controlHeight), _updater.LastError, _text, Red);
 
             click?.Invoke();
         }
 
-        private static bool DrawButton(Rect rect, string text, GUIStyle style, bool enabled, bool highlighted)
+        private static float Width(GUIStyle style, string text) => Mathf.Ceil(style.CalcSize(new GUIContent(text)).x) + 1f;
+
+        private static void Label(Rect rect, string text, GUIStyle style, Color color)
         {
-            var enabledBefore = GUI.enabled;
-            var colorBefore = GUI.backgroundColor;
-            GUI.enabled = enabled;
-            if (highlighted) GUI.backgroundColor = new Color(1f, 0.75f, 0.2f);
-            bool clicked = GUI.Button(rect, text, style);
-            GUI.backgroundColor = colorBefore;
-            GUI.enabled = enabledBefore;
-            return clicked;
+            var before = GUI.contentColor;
+            GUI.contentColor = color;
+            GUI.Label(rect, text, style);
+            GUI.contentColor = before;
+        }
+
+        private static void Fill(Rect rect, Color color, float radius) =>
+            GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f, radius);
+
+        private bool Button(Rect rect, string text, Color color, bool enabled, bool highlighted)
+        {
+            float radius = rect.height * 0.2f;
+            if (!enabled) color.a = 0.4f;
+            else if (rect.Contains(Event.current.mousePosition)) color = Color.Lerp(color, Color.white, 0.15f);
+            Fill(rect, color, radius);
+            if (highlighted)
+                GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, Amber, Mathf.Max(2f, rect.height * 0.07f), radius);
+            Label(rect, text, _centered, enabled ? TextColor : MutedColor);
+            return enabled && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
+        private static Color ColorOf(ModStatus status)
+        {
+            switch (status)
+            {
+                case ModStatus.Enabled: return Green;
+                case ModStatus.RestartToApply: return Amber;
+                case ModStatus.New: return Blue;
+                case ModStatus.Failed: return Red;
+                default: return MutedColor;
+            }
+        }
+
+        /// <summary>"Mods (2 new, restart to apply)" is the pause menu's label; the title only needs what's inside.</summary>
+        private static string Pending(string badge)
+        {
+            int open = badge.IndexOf('('), close = badge.LastIndexOf(')');
+            return open < 0 || close < open ? badge : badge.Substring(open + 1, close - open - 1);
+        }
+
+        /// <summary>Every mod here is a "PlateUp Something"; the first word only makes the list harder to scan.</summary>
+        private static string ShortName(string name)
+        {
+            const string prefix = "PlateUp ";
+            return name.StartsWith(prefix, StringComparison.Ordinal) && name.Length > prefix.Length ? name.Substring(prefix.Length) : name;
+        }
+
+        private static string LastCheck(DateTime? utc)
+        {
+            if (utc == null) return "never";
+            var local = utc.Value.ToLocalTime();
+            return local.ToString(local.Date == DateTime.Today ? "HH:mm" : "yyyy-MM-dd HH:mm");
         }
 
         private static string Versions(ModRow row)
@@ -289,6 +393,7 @@ namespace PlateUpModLoader
             switch (status)
             {
                 case ModStatus.RestartToApply: return "Restart to apply";
+                case ModStatus.NotInstalled: return "Not installed";
                 case ModStatus.Failed: return "Failed to load";
                 case ModStatus.NotManaged: return "Not managed";
                 default: return status.ToString();

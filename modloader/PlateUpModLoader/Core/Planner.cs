@@ -99,6 +99,7 @@ namespace PlateUpModLoader.Core
             rows.Add(loaderRow);
 
             var mods = new List<ModRow>();
+            var notInstalled = new List<ModRow>(); // dismissed or removed: listed last, so the player can get them back
             if (m != null)
             {
                 foreach (var e in m.Mods.Where(e => !IsLoader(e.Id)))
@@ -112,11 +113,19 @@ namespace PlateUpModLoader.Core
                         row = Make(e.Id, e.Name, e.Description, null, e, ModStatus.New);
                         row.Commands.AddRange(new[] { ModCommand.Install, ModCommand.Dismiss });
                     }
+                    else if (ModVersion.Compare(e.MinLoader, loaderVersion) <= 0)
+                    {
+                        row = Make(e.Id, e.Name, e.Description, null, e, ModStatus.NotInstalled);
+                        row.Commands.Add(ModCommand.Install);
+                        notInstalled.Add(row);
+                        continue;
+                    }
                     if (row == null) continue;
                     mods.Add(row);
                 }
             }
             rows.AddRange(mods.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
+            rows.AddRange(notInstalled.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
 
             var unmanaged = new List<ModRow>();
             foreach (var id in now.Enabled.Keys.Concat(now.Disabled.Keys))

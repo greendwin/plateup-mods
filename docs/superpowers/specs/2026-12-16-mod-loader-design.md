@@ -96,7 +96,7 @@ Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
   - Roll back (a previous zip is cached) = install it, and set `held[id] = current manifest version`.
   - `held` is cleared once the manifest has a higher version.
 - **Restart pending:** the enabled set and versions on disk differ from the snapshot taken in `PostActivate`, which is what the game loaded.
-- **Row status:** `Enabled`, `RestartToApply`, `Disabled`, `New`, `Failed` (the game's `ModPreload.Mods` entry with that name is `FailedDuringLoad`), `NotManaged`. While a download or command runs, the row shows a busy marker and its last error.
+- **Row status:** `Enabled`, `RestartToApply`, `Disabled`, `New`, `NotInstalled` (dismissed or removed: listed after the others with Install, and not counted by the badge), `Failed` (the game's `ModPreload.Mods` entry with that name is `FailedDuringLoad`), `NotManaged`. While a download or command runs, the row shows a busy marker and its last error.
 - **Badge:** `Mods`, `Mods (2 new)`, `Mods (restart to apply)`, `Mods (2 new, restart to apply)`.
 - Disk and hashing work runs on one background worker, one job at a time. Results go back to the main thread.
 - Logs: `[PlateUp Mod Loader] …` with one line per check result, download, install, move and error.
@@ -104,7 +104,7 @@ Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
 ### UI
 
 - **Pause menu:** a `ModsMainMenu : MainMenu` calls `base.Setup` and adds a button labelled with the badge. Each frame the host finds `PlayerPauseView`s whose `Menus[typeof(MainMenu)]` isn't ours, swaps ours in by reflection, and calls `Redraw()`. Pressing the button closes the pause menu and opens the window for that player. If the swap visibly flickers in game, switch to bundling Harmony and postfixing `MainMenu.Setup`.
-- **Window:** IMGUI, centred and readable from the couch (Blue Shop sizing). There's one row per manifest mod plus one per not-managed folder, each showing the name, description, versions (`0.1.0 → 0.2.0` when an update is staged), status and the available actions. The footer shows the last check time, the last error, and **Check now**.
+- **Window:** IMGUI, centred and readable from the couch (Blue Shop sizing). There's one row per manifest mod plus one per not-managed folder (the loader's own row shows only when it has something to say, since the title has its version), each showing the name, description, versions (`0.1.0 → 0.2.0` when an update is staged), status and the available actions. The footer shows the last check time, the last error, and **Check now**.
 - **Input:** when opened from the pause menu, the window locks that player (`PlayerLockState.NonPause`) and consumes their input, as Blue Shop's picker does. Up and down pick a row, left and right pick an action, confirm runs it, and back closes. The mouse always works. **F7** toggles the window in mouse mode, with no player lock. The cursor is made visible while the window is open.
 
 ## Left to the builder

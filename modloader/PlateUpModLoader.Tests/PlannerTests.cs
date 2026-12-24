@@ -132,7 +132,7 @@ namespace PlateUpModLoader.Tests
             Func<string, List<string>> cache = id => id == "Ena" ? new List<string> { "0.0.9" } : id == L ? new List<string> { "0.0.1" } : new List<string>();
 
             var rows = Planner.Rows(m, s, start, now, Set("Fail"), cache, "0.1.0", None, NoErrors);
-            Assert.Equal(new[] { L, "Dis", "DisSince", "Ena", "Fail", "Gone", "New", "Restart" }, rows.Select(r => r.Id).ToArray());
+            Assert.Equal(new[] { L, "Dis", "DisSince", "Ena", "Fail", "Gone", "New", "Restart", "Dism" }, rows.Select(r => r.Id).ToArray());
             ModRow R(string id) => rows.Single(r => r.Id == id);
 
             Assert.Equal(ModStatus.Enabled, R("Ena").Status);
@@ -148,11 +148,22 @@ namespace PlateUpModLoader.Tests
             Assert.Equal(new[] { ModCommand.Install, ModCommand.Dismiss }, R("New").Commands);
             Assert.Null(R("New").InstalledVersion);
             Assert.Equal(ModStatus.New, R("Gone").Status);
+            Assert.Equal(ModStatus.NotInstalled, R("Dism").Status);
+            Assert.Equal(new[] { ModCommand.Install }, R("Dism").Commands);
+            Assert.Equal("0.1.0", R("Dism").AvailableVersion);
             Assert.Equal(ModStatus.Failed, R("Fail").Status);
             Assert.Equal(new[] { ModCommand.Disable, ModCommand.Remove }, R("Fail").Commands);
             Assert.Equal(ModStatus.Enabled, R(L).Status);
             Assert.Equal(new[] { ModCommand.RollBack }, R(L).Commands);
             Assert.Equal("0.1.0", R(L).InstalledVersion);
+        }
+
+        [Fact]
+        public void Rows_DismissedModThatNeedsANewerLoader_IsNotListed()
+        {
+            var s = new LoaderState(); s.Dismissed["A"] = "0.1.0";
+            var rows = Planner.Rows(M(("A", "0.1.0", "0.2.0")), s, Disk(), Disk(), None, NoCache, "0.1.0", None, NoErrors);
+            Assert.Equal(new[] { L }, rows.Select(r => r.Id).ToArray());
         }
 
         [Fact]

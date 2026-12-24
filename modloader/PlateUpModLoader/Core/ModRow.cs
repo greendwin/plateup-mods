@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace PlateUpModLoader.Core
 {
-    public enum ModStatus { Enabled, RestartToApply, Disabled, New, Failed, NotManaged }
+    public enum ModStatus { Enabled, RestartToApply, Disabled, New, NotInstalled, Failed, NotManaged }
 
     public enum ModCommand { Install, Dismiss, Disable, Enable, Remove, RollBack }
 
