@@ -1,2 +1,5 @@
 *.local.*
 local.mk
+
+# output of tools/release.sh
+/dist/

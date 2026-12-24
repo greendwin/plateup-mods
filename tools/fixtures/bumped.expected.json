@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "bundle": "2026.12.24",
+  "mods": [
+    {
+      "id": "A",
+      "name": "Mod A",
+      "version": "0.1.1",
+      "description": "A does things",
+      "url": "https://github.com/greendwin/plateup-mods/releases/download/bundle-2026.12.24/A-0.1.1.zip",
+      "sha256": "znew",
+      "size": 95,
+      "dllSha256": "bbb",
+      "minLoader": "0.1.0"
+    }
+  ]
+}

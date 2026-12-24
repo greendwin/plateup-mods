@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "bundle": "2026.12.01",
+  "mods": [
+    {
+      "id": "A",
+      "name": "Mod A",
+      "version": "0.1.0",
+      "description": "A does things",
+      "url": "U1",
+      "sha256": "zold",
+      "size": 90,
+      "dllSha256": "aaa",
+      "minLoader": "0.1.0"
+    }
+  ]
+}
