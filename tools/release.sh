@@ -6,7 +6,8 @@
 #   release.sh --merge <prev.json|-> <current.tsv> <tag> <bundle>
 #                                                     print the new manifest (exit 2: a version bump is missing)
 #   release.sh --uploads <manifest.json> <tag>        print the zip names this release has to upload
-#   release.sh --notes <prev.json|-> <manifest.json>  print the release notes, one line per mod
+#   release.sh --notes <prev.json|-> <manifest.json>  print the release notes: a link to every mod's zip,
+#                                                     since unchanged ones are attached to older releases
 #
 # current.tsv, one mod per line: id name version description zipPath zipSha256 zipSize dllSha256
 set -euo pipefail
@@ -60,7 +61,7 @@ notes() {
   jql -r --slurpfile prev "$prev" '
     ($prev[0].mods // [] | map({key: .id, value: .version}) | from_entries) as $old
     | .mods[]
-    | "- \(.name) \(.version) (\(if $old[.id] == null then "new" elif $old[.id] == .version then "unchanged" else "updated" end))"
+    | "- [\(.name) \(.version)](\(.url)) (\(if $old[.id] == null then "new" elif $old[.id] == .version then "unchanged" else "updated" end))"
   ' "$2"
 }
 

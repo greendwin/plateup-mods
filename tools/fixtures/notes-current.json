@@ -5,17 +5,20 @@
     {
       "id": "A",
       "name": "Mod A",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "url": "https://example.com/A-0.1.0.zip"
     },
     {
       "id": "B",
       "name": "Mod B",
-      "version": "0.2.0"
+      "version": "0.2.0",
+      "url": "https://example.com/B-0.2.0.zip"
     },
     {
       "id": "C",
       "name": "Mod C",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "url": "https://example.com/C-0.1.0.zip"
     }
   ]
 }

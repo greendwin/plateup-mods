@@ -1,2 +1,2 @@
-- Mod A 0.1.0 (new)
-- Mod B 0.2.0 (new)
+- [Mod A 0.1.0](https://github.com/greendwin/plateup-mods/releases/download/bundle-2026.12.24/A-0.1.0.zip) (new)
+- [Mod B 0.2.0](https://github.com/greendwin/plateup-mods/releases/download/bundle-2026.12.24/B-0.2.0.zip) (new)

@@ -18,7 +18,7 @@
 - Manifest `schema` is `1`. Entry fields: `id, name, version, description, url, sha256, size, dllSha256, minLoader`.
 - Disk layout, swap protocol, recovery rules, cache policy, offer/auto-update/held/dismissed rules: exactly as in the spec's "How it works". Each task below quotes the parts it implements.
 - Network timeout 30 s. Check interval 1 hour. No checks while `GameInfo.CurrentScene == SceneType.Kitchen && !GameInfo.IsPreparationTime`.
-- Hotkey F7. Badge copy: `Mods`, `Mods (N new)`, `Mods (restart to apply)`, `Mods (N new, restart to apply)`.
+- Hotkey F7. Pause-menu button: `Mod Loader`, plus a coloured star (see the spec).
 - Built-in `KitchenMods` only. No Harmony, no KitchenLib, no bundled DLLs. `Core/` files reference no `UnityEngine`/game types (Newtonsoft.Json is allowed).
 - Mirror `blueshop/` for the csproj, Makefile, `local.mk.example`, tests project, README and CHANGELOG layout.
 - Never publish a release (`gh release create`) without the user's explicit go-ahead in the conversation.
@@ -366,7 +366,7 @@ public void Badge_Labels(int n, bool r, string s) => Assert.Equal(s, Badge.Label
 
 **Files:**
 - Create: `modloader/about.txt` (`id = PlateUpModLoader`, `name = PlateUp Mod Loader`, `description = Keeps these mods installed and up to date, from inside the game`), `modloader/README.md`, `modloader/CHANGELOG.md` (in the format of the other mods)
-- Modify: `README.md` (root): a row in the table, a "PlateUp Mod Loader" section, and the Install section rewritten as in the spec ("download PlateUpModLoader from the latest release, extract into `<GameDir>\Mods\`, launch, Esc → Mods"), keeping manual per-mod install as the alternative. Also a note that deleting `Mods\PlateUpModLoader` uninstalls it and deletes the mods it had disabled.
+- Modify: `README.md` (root): a row in the table, a "PlateUp Mod Loader" section, and the Install section rewritten as in the spec ("download PlateUpModLoader from the latest release, extract into `<GameDir>` (the zip has the `Mods\` folder), launch, Esc → Mod Loader"), keeping manual per-mod install as the alternative. Also a note that deleting `Mods\PlateUpModLoader` uninstalls it and deletes the mods it had disabled.
 - Modify: `docs/superpowers/todo.md` (a "Mod Loader" section for leftovers)
 
 - [ ] **Step 1: Write the docs and about.txt.**
