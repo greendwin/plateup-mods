@@ -2,6 +2,12 @@
 
 All notable changes to PlateUp More Money are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-24
+
+### Fixed
+
+- **The config file was ignored.** Reading `PlateUpMoreMoney.cfg` failed in the game, so money was always doubled, whatever `Ratio` said. The ratio you set now applies.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

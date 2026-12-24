@@ -6,7 +6,7 @@ Small code mods for **PlateUp**, one per folder. Each one uses the game's built-
 |---|---|---|
 | [Blue Shop](blueshop/README.md) | 0.1.0 | Ping a blueprint card to pick any basic blueprint from a list |
 | [Keep Garage](keepgarage/README.md) | 0.1.2 | Garage crates you take into a run come back to the garage |
-| [More Money](moremoney/README.md) | 0.1.0 | Multiplies the money you earn (2× by default, configurable) |
+| [More Money](moremoney/README.md) | 0.1.1 | Multiplies the money you earn (2× by default, configurable) |
 | [No Mess](nomess/README.md) | 0.1.0 | No floor messes from customers, spills or the Halloween trick |
 | [No Rush](norush/README.md) | 0.1.0 | Customer patience never runs out, so nobody walks out |
 
