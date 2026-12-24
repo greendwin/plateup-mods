@@ -16,3 +16,23 @@ Found by the final whole-branch review of the Blue Shop plan (`2026-12-15-blue-s
 - [ ] **Day start with the menu open.** The menu stays open into service until Back is pressed (ruling: player's choice, no lock leak). Check in game and decide whether it should close when the day starts.
 - [ ] **ApplyPick outside the kitchen.** It isn't confirmed that mod systems run in every scene, so `CloseRequested` may not be set after leaving the kitchen. Back still closes the menu. Check in game: open the menu, then quit to HQ.
 - [ ] **Decompile script misses Controllers.dll.** `blueshop/research/decompile.sh` doesn't decompile `Controllers.dll`, where the input code lives. Add it to the assembly list.
+
+## Mod Loader
+
+Left over from the Mod Loader plan (`2026-12-16-mod-loader.md`).
+
+- [ ] **Not seen in the game yet:** a check that gets "not modified" (304), the hourly re-check, and skipping checks during a day. Look for `Check:` lines in the log.
+- [ ] **Two controllers.** Check that a second local player can still move while the first one has the window open.
+- [ ] **`minLoader` is one constant for all mods.** `tools/release.sh` writes `MIN_LOADER=0.1.0` for every mod. Raise it by hand if a mod ever needs a newer loader, or move it to `about.txt`.
+
+Found by the final whole-branch review (minor, deferred):
+
+- [ ] **decide: a way back from Roll back.** A rolled-back mod shows `0.1.0 → 0.2.0` but has no Update action; the player waits for a newer version, or removes and reinstalls it (losing its settings).
+- [ ] **decide: confirm Remove.** Remove is one press next to Disable and deletes the mod's `.cfg` too.
+- [ ] **An unplugged controller leaves the window open** until it is plugged in again or someone uses the mouse or F7. Also close it when the player is disconnected (`LoaderWindow.TakeInput`).
+- [ ] **Two running games share the same files.** Both may download and install at once. Hold a lock file during a check or command.
+- [ ] **An unreadable `state.json` is replaced by an empty one**, which forgets dismissed mods and roll-backs. Don't save until a read succeeds (`Updater.Load`).
+- [ ] **A renamed loader folder** makes the first self-update create a second copy. Log it and don't update when `Mods\PlateUpModLoader\PlateUpModLoader.dll` is missing.
+- [ ] **Dismiss on a row that just left the manifest** throws in `Updater.Run` (logged, harmless). Return when the entry is null.
+- [ ] **Keep the default manifest URL on schema 1.** Released loaders reject any other schema, so they could not update themselves to a loader that understands it.
+- [ ] **Odd escapes in `tools/release.sh`.** A literal CR inside `tr -d`, a literal newline inside `printf`, joined continuation lines. It works, but an editor could break it.

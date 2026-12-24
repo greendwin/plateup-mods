@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "bundle": "x",
+  "mods": [
+    {
+      "id": "A",
+      "name": "Mod A",
+      "version": "0.1.0"
+    },
+    {
+      "id": "B",
+      "name": "Mod B",
+      "version": "0.1.0"
+    }
+  ]
+}

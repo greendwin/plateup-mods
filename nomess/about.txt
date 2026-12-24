@@ -1,0 +1,3 @@
+id = PlateUpNoMess
+name = PlateUp No Mess
+description = No floor messes from customers, spills or the Halloween trick

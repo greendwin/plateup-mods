@@ -29,7 +29,7 @@ namespace PlateUpMoreMoney
         {
             ratio = DefaultRatio;
             if (string.IsNullOrEmpty(text)) return false;
-            foreach (string raw in text.Split('\n'))
+            foreach (string raw in text.Split(new[] { '\n' })) // the game has no Split(char)
             {
                 string line = raw.Trim();
                 if (line.Length == 0 || line.StartsWith("#")) continue;

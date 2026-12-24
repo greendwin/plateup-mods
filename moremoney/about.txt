@@ -1,0 +1,3 @@
+id = PlateUpMoreMoney
+name = PlateUp More Money
+description = Multiplies the money you earn (2× by default, configurable)

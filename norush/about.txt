@@ -1,0 +1,3 @@
+id = PlateUpNoRush
+name = PlateUp No Rush
+description = Customer patience never runs out, so nobody walks out
