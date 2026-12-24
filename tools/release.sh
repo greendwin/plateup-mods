@@ -74,6 +74,15 @@ about() {
 
 sha256() { sha256sum < "$1" | cut -d' ' -f1; }
 
+# Stops when a mod DLL uses an API the game does not have (see tools/refcheck).
+check_refs() {
+  local game_dir
+  game_dir=$(sed -n 's/^GAME_DIR[[:space:]]*[:?]*=[[:space:]]*//p' "$1/local.mk" 2> /dev/null | tr -d '' | tail -n 1)
+  game_dir=${game_dir:-${GAME_DIR:-}}
+  [ -n "$game_dir" ] || die "GAME_DIR is not set in $1/local.mk"
+  dotnet run --project tools/refcheck -- "$game_dir/PlateUp_Data/Managed" "$2"     || die "$2 uses APIs that the game does not have"
+}
+
 # Writes the manifest of the latest full release to $1; leaves it empty when there is no release yet.
 fetch_previous() {
   : > "$1"
@@ -127,6 +136,7 @@ prepare() {
     dll="$dir/$id/bin/Release/netstandard2.1/$id.dll"
     [ -f "$zip" ] || die "$zip was not built"
     [ -f "$dll" ] || die "$dll was not built"
+    check_refs "$dir" "$dll"
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name" "$version" "$description" \
       "$zip" "$(sha256 "$zip")" "$(stat -c %s "$zip")" "$(sha256 "$dll")" >> "$work/current.tsv"
   done
