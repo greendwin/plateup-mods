@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Builds every releasable mod (a folder with about.txt) and the manifest the mod loader reads.
 #
+#   release.sh [--draft]                              build, test, ask, then publish (--draft: as a pre-release)
 #   release.sh --dry-run                              build and test, write dist/release/, publish nothing
 #   release.sh --merge <prev.json|-> <current.tsv> <tag> <bundle>
 #                                                     print the new manifest (exit 2: a version bump is missing)
 #   release.sh --uploads <manifest.json> <tag>        print the zip names this release has to upload
+#   release.sh --notes <prev.json|-> <manifest.json>  print the release notes, one line per mod
 #
 # current.tsv, one mod per line: id name version description zipPath zipSha256 zipSize dllSha256
 set -euo pipefail
@@ -50,6 +52,16 @@ merge() {
 
 uploads() {
   jql -r --arg base "$DOWNLOADS/$2/" '.mods[].url | select(startswith($base)) | ltrimstr($base)' "$1"
+}
+
+notes() {
+  local prev=$1
+  if [ "$prev" = - ]; then prev=/dev/null; fi
+  jql -r --slurpfile prev "$prev" '
+    ($prev[0].mods // [] | map({key: .id, value: .version}) | from_entries) as $old
+    | .mods[]
+    | "- \(.name) \(.version) (\(if $old[.id] == null then "new" elif $old[.id] == .version then "unchanged" else "updated" end))"
+  ' "$2"
 }
 
 # about <file> <key>
@@ -134,6 +146,35 @@ prepare() {
   echo "Wrote $out/manifest.json"
 }
 
+publish() {
+  local flags=(--latest) files=() file answer
+  if [ "$1" = draft ]; then flags=(--prerelease); fi
+
+  [ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes; commit them first"
+  [ -n "$(git branch -r --contains HEAD)" ] || die "HEAD is not on origin; push it first"
+
+  prepare
+  notes dist/release/previous.json dist/release/manifest.json > dist/release/notes.md
+  while IFS= read -r file; do files+=("dist/release/$file"); done < dist/release/upload.txt
+  files+=(dist/release/manifest.json)
+
+  echo
+  echo "Tag:    $tag (${flags[0]#--})"
+  echo "Commit: $(git log -1 --format='%h %s')"
+  echo "Upload:"
+  printf '  %s
+' "${files[@]}"
+  echo "Notes:"
+  sed 's/^/  /' dist/release/notes.md
+  answer=
+  read -r -p "Publish? [y/N] " answer || true
+  case $answer in
+    y | Y) ;;
+    *) die "not published" ;;
+  esac
+  gh release create "$tag" --repo "$REPO" --target "$(git rev-parse HEAD)" --title "$tag"     --notes-file dist/release/notes.md "${flags[@]}" "${files[@]}"
+}
+
 case ${1:-} in
   --merge)
     [ $# -eq 5 ] || die "usage: release.sh --merge <prev.json|-> <current.tsv> <tag> <bundle>"
@@ -150,7 +191,17 @@ case ${1:-} in
     cd "$(dirname "${BASH_SOURCE[0]}")/.."
     prepare
     ;;
+  --notes)
+    [ $# -eq 3 ] || die "usage: release.sh --notes <prev.json|-> <manifest.json>"
+    need jq
+    notes "$2" "$3"
+    ;;
+  "" | --draft)
+    need gh jq
+    cd "$(dirname "${BASH_SOURCE[0]}")/.."
+    publish "$(if [ "${1:-}" = --draft ]; then echo draft; fi)"
+    ;;
   *)
-    die "publishing is not implemented yet; use --dry-run"
+    die "unknown option $1"
     ;;
 esac

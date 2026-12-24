@@ -1,3 +1,4 @@
 # Bash and the TSV fixtures need LF even with core.autocrlf.
 *.sh   text eol=lf
 *.tsv  text eol=lf
+tools/fixtures/*.txt  text eol=lf

@@ -63,5 +63,12 @@ merge "$fixtures/prev-with-b.json" "$fixtures/a-unchanged.tsv"
 got=$(jq -r '[.mods[].id] | join(" ")' "$tmp/out.json" 2>&1 | tr -d '\r')
 if [ "$code" -eq 0 ] && [ "$got" = "A" ]; then ok mod_removed_from_repo; else fail mod_removed_from_repo "exit $code, ids '$got'"; fi
 
+# notes <test> <prev> <manifest> <expected.txt>
+notes() {
+  if diff "$4" <(bash "$release" --notes "$2" "$3" 2>&1) > "$tmp/diff.txt"; then ok "$1"; else fail "$1" "$(cat "$tmp/diff.txt")"; fi
+}
+notes notes_new_updated_unchanged "$fixtures/notes-prev.json" "$fixtures/notes-current.json" "$fixtures/notes.expected.txt"
+notes notes_first_release - "$fixtures/no-previous.expected.json" "$fixtures/notes-first.expected.txt"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

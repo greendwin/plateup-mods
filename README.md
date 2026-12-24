@@ -48,6 +48,19 @@ make deploy     # build and copy the DLL into <GameDir>\Mods (close the game fir
 
 See each mod's README for details and developer notes.
 
+## Release
+
+One GitHub Release carries the zip of every new or updated mod, plus the `manifest.json` that the mod loader reads. You need [GitHub CLI](https://cli.github.com/) and jq (`winget install GitHub.cli jqlang.jq`), a one-time `gh auth login`, and a `local.mk` in every mod folder. Run these from the repo root in Git Bash:
+
+```
+make release-dry        # build, test and write dist/release/, publish nothing
+make release DRAFT=1    # publish a pre-release, which players don't get
+make release            # publish for everyone
+make release-test       # test the manifest builder
+```
+
+`make release` needs a clean working tree and a pushed commit. It shows the tag, the files and the notes, and asks before publishing. If a mod's DLL changed since the last full release but its `version.txt` didn't, it stops and names the mod to bump. A mod is part of the release when its folder has an `about.txt`.
+
 ## License
 
 [MIT](LICENSE)
