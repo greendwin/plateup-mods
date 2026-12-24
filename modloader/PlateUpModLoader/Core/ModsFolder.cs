@@ -12,6 +12,10 @@ namespace PlateUpModLoader.Core
     {
         public const string LoaderId = "PlateUpModLoader";
 
+        // ".X.modloader-new": the dot keeps the game from loading it, and the rest marks it as ours.
+        private const string NewSuffix = ".modloader-new";
+        private const string OldSuffix = ".modloader-old";
+
         public string ModsDir { get; }
         public string LoaderDir { get; }
         public string DisabledDir { get; }
@@ -41,8 +45,8 @@ namespace PlateUpModLoader.Core
                 var name = Path.GetFileName(dir);
                 if (name.StartsWith(".", StringComparison.Ordinal))
                 {
-                    if (TryLeftoverId(name, ".new", out var n)) s.LeftoverNew.Add(n);
-                    else if (TryLeftoverId(name, ".old", out var o)) s.LeftoverOld.Add(o);
+                    if (TryLeftoverId(name, NewSuffix, out var n)) s.LeftoverNew.Add(n);
+                    else if (TryLeftoverId(name, OldSuffix, out var o)) s.LeftoverOld.Add(o);
                 }
                 else if (!IsLoader(name))
                     s.Enabled[name] = ReadVersion(dir, name);
@@ -75,7 +79,7 @@ namespace PlateUpModLoader.Core
         private static IEnumerable<string> SubDirs(string dir) =>
             Directory.Exists(dir) ? Directory.GetDirectories(dir).OrderBy(d => d, StringComparer.Ordinal) : Enumerable.Empty<string>();
 
-        /// <summary>".X.new" with suffix ".new" gives X; an empty id is not a leftover.</summary>
+        /// <summary>".X.modloader-new" with NewSuffix gives X; an empty id is not a leftover.</summary>
         private static bool TryLeftoverId(string folderName, string suffix, out string id)
         {
             id = null;
@@ -91,8 +95,8 @@ namespace PlateUpModLoader.Core
         public void InstallZip(string id, string zipPath)
         {
             CheckId(id);
-            var newDir = Path.Combine(ModsDir, "." + id + ".new");
-            var oldDir = Path.Combine(ModsDir, "." + id + ".old");
+            var newDir = Path.Combine(ModsDir, "." + id + NewSuffix);
+            var oldDir = Path.Combine(ModsDir, "." + id + OldSuffix);
             var target = Path.Combine(ModsDir, id);
             var isLoader = IsLoader(id);
             if (isLoader) id = LoaderId;
@@ -242,13 +246,13 @@ namespace PlateUpModLoader.Core
             {
                 var name = Path.GetFileName(dir);
                 if (!name.StartsWith(".", StringComparison.Ordinal)) continue;
-                var isNew = TryLeftoverId(name, ".new", out var id);
-                var isOld = !isNew && TryLeftoverId(name, ".old", out id);
+                var isNew = TryLeftoverId(name, NewSuffix, out var id);
+                var isOld = !isNew && TryLeftoverId(name, OldSuffix, out id);
                 if (!isNew && !isOld) continue;
                 if (!Directory.Exists(dir)) continue; // already handled as a sibling
                 var target = Path.Combine(ModsDir, id);
-                var oldDir = Path.Combine(ModsDir, "." + id + ".old");
-                var newDir = Path.Combine(ModsDir, "." + id + ".new");
+                var oldDir = Path.Combine(ModsDir, "." + id + OldSuffix);
+                var newDir = Path.Combine(ModsDir, "." + id + NewSuffix);
                 try
                 {
                     if (Directory.Exists(target))

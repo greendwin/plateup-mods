@@ -49,6 +49,10 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
+        public void AutoUpdates_LoaderIgnoresItsOwnMinLoader() => // or it could never reach the version it needs
+            Assert.Equal(new[] { L }, Ids(Planner.AutoUpdates(M((L, "0.2.0", "0.2.0")), new LoaderState(), Disk(), "0.1.0", None)));
+
+        [Fact]
         public void AutoUpdates_RespectsMinLoader() =>
             Assert.Empty(Planner.AutoUpdates(M(("A", "0.2.0", "0.2.0")), new LoaderState(), Disk(D(("A", "0.1.0"))), "0.1.0", None));
 

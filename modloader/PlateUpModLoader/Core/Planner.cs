@@ -29,7 +29,7 @@ namespace PlateUpModLoader.Core
                 if (onDisk == null) continue;
                 if (ModVersion.Compare(e.Version, onDisk) <= 0) continue;
                 if (s.Held.TryGetValue(e.Id, out var held) && ModVersion.Compare(held, e.Version) == 0) continue;
-                if (ModVersion.Compare(e.MinLoader, loaderVersion) > 0) continue;
+                if (!IsLoader(e.Id) && ModVersion.Compare(e.MinLoader, loaderVersion) > 0) continue;
                 if (IsLoader(e.Id)) loader = e; else result.Add(e);
             }
             if (loader != null) result.Add(loader);

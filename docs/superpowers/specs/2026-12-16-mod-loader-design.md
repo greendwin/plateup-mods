@@ -71,11 +71,11 @@ Mods\PlateUpModLoader\PlateUpModLoader.cfg  optional:  ManifestUrl = <url or fil
 Mods\PlateUpModLoader\disabled\<id>\        disabled mods (never scanned by the game)
 Mods\PlateUpModLoader\data\state.json       loader state
 Mods\PlateUpModLoader\data\cache\<id>-<version>.zip
-Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
+Mods\.<id>.modloader-new  Mods\.<id>.modloader-old   swap leftovers (dot = never loaded; `.new` / `.old` below)
 ```
 
 - **Install / update `X`:** extract the zip's `Mods/X/*` into `Mods\.X.new`. If `Mods\X` exists, rename it to `.X.old`. Rename `.X.new` to `X`, then delete `.X.old`. The installed folder's top-level `*.cfg` files are copied into `.X.new` first, so an update keeps the player's settings.
-- **Recovery at startup:** if `X` exists, delete any `.X.new`/`.X.old`. If `X` is missing and `.X.old` exists, rename `.X.old` back to `X` and delete `.X.new`. If only `.X.new` exists, delete it.
+- **Recovery at startup:** if `X` exists, delete any `.X.new`/`.X.old`. If `X` is missing and `.X.old` exists, rename `.X.old` back to `X` and delete `.X.new`. If only `.X.new` exists, delete it. Dot-folders with any other suffix aren't ours and are left alone.
 - **Self-update** (`X = PlateUpModLoader`): replace only the top-level files, never the folder, because it holds `disabled\` and `data\`. Each file is written as `<name>.new` and then swapped in with `File.Replace`/`File.Move`. Leftover `*.new` files are deleted at startup.
 - **Versions on disk** are read from `<folder>\<id>.dll` with `AssemblyName.GetAssemblyName(...).Version`, formatted as `major.minor.build`. The csprojs already set it from `version.txt`. An unreadable DLL counts as `0.0.0`.
 - **Adoption is implicit:** a `Mods\<id>` whose id is in the manifest is managed, wherever it came from.
@@ -85,7 +85,7 @@ Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
 
 - `state.json`: `manifestEtag`, `manifestJson` (the last good manifest, so offers still show offline), `dismissed` (id → version), `held` (id → version), `lastCheckUtc`, `lastError`.
 - **Check:** at the first frame the loader host exists, then every hour. It is skipped while a day is in progress and while another check is running. `GET` the manifest URL with `If-None-Match`; a 304 reuses `manifestJson`. Every request has a 30 s timeout. Failures are logged, stored in `lastError`, shown in the window footer, and retried at the next hourly check. There's no badge for them.
-- **Auto-update:** for each manifest entry that is **enabled** on disk, has a manifest version greater than the disk version, is not held at exactly that version, and has `minLoader` ≤ the loader's version: download (or reuse from the cache) and install.
+- **Auto-update:** for each manifest entry that is **enabled** on disk, has a manifest version greater than the disk version, is not held at exactly that version, and has `minLoader` ≤ the loader's version (not checked for the loader itself, which could then never update): download (or reuse from the cache) and install.
 - **Offer:** a manifest entry that is neither enabled nor disabled on disk, has `minLoader` ≤ the loader's version, and isn't dismissed at a version ≥ the entry's.
 - **Commands** (from the window):
   - Install (offered) = download + install.

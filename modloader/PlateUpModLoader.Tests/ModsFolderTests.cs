@@ -58,8 +58,8 @@ namespace PlateUpModLoader.Tests
         {
             CopyDll(Path.Combine(_mods, "A"), "A");
             CopyDll(Path.Combine(_f.DisabledDir, "B"), "B");
-            Directory.CreateDirectory(Path.Combine(_mods, ".C.new"));
-            Directory.CreateDirectory(Path.Combine(_mods, ".D.old"));
+            Directory.CreateDirectory(Path.Combine(_mods, ".C.modloader-new"));
+            Directory.CreateDirectory(Path.Combine(_mods, ".D.modloader-old"));
             Directory.CreateDirectory(Path.Combine(_mods, "PlateUpModLoader"));
 
             var s = _f.Scan();
@@ -122,8 +122,8 @@ namespace PlateUpModLoader.Tests
             Assert.True(File.Exists(Path.Combine(_mods, "A", "A.dll")));
             Assert.Equal("hi", File.ReadAllText(Path.Combine(_mods, "A", "README.md")));
             Assert.Equal("x", File.ReadAllText(Path.Combine(_mods, "A", "sub", "x.txt")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.old")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-old")));
             Assert.Equal("1.2.3", _f.Scan().Enabled["A"]);
         }
 
@@ -143,8 +143,8 @@ namespace PlateUpModLoader.Tests
             _f.InstallZip("A", MakeZip("a.zip", ("Mods/A/A.dll", DllBytes()), ("Mods/A/new.txt", B("n"))));
             Assert.False(File.Exists(Path.Combine(_mods, "A", "stale.txt")));
             Assert.True(File.Exists(Path.Combine(_mods, "A", "new.txt")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.old")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-old")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
         }
 
         [Fact]
@@ -156,7 +156,7 @@ namespace PlateUpModLoader.Tests
             Assert.Throws<InvalidDataException>(() => _f.InstallZip("A", zip));
             Assert.Equal(before, File.ReadAllBytes(Path.Combine(_mods, "A", "A.dll")));
             Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_mods, "A")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
             Assert.False(File.Exists(Path.Combine(_root, "evil.dll")));
         }
 
@@ -174,7 +174,7 @@ namespace PlateUpModLoader.Tests
             var zip = MakeZip("nodll.zip", ("Mods/A/README.md", B("x")));
             Assert.Throws<InvalidDataException>(() => _f.InstallZip("A", zip));
             Assert.False(Directory.Exists(Path.Combine(_mods, "A")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
         }
 
         [Fact]
@@ -197,13 +197,13 @@ namespace PlateUpModLoader.Tests
             Assert.True(File.Exists(Path.Combine(loader, "disabled", "X", "X.dll")));
             Assert.Equal("keep", File.ReadAllText(Path.Combine(loader, "PlateUpModLoader.cfg")));
             Assert.Empty(Directory.GetFiles(loader, "*.new"));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".PlateUpModLoader.new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".PlateUpModLoader.modloader-new")));
         }
 
         [Fact]
         public void Recover_OldOnlyRestores()
         {
-            var old = Path.Combine(_mods, ".A.old");
+            var old = Path.Combine(_mods, ".A.modloader-old");
             CopyDll(old, "A");
             var log = _f.Recover();
             Assert.True(Directory.Exists(Path.Combine(_mods, "A")));
@@ -214,19 +214,19 @@ namespace PlateUpModLoader.Tests
         [Fact]
         public void Recover_OldAndNewRestoresOldDeletesNew()
         {
-            CopyDll(Path.Combine(_mods, ".A.old"), "A");
-            Directory.CreateDirectory(Path.Combine(_mods, ".A.new"));
+            CopyDll(Path.Combine(_mods, ".A.modloader-old"), "A");
+            Directory.CreateDirectory(Path.Combine(_mods, ".A.modloader-new"));
             _f.Recover();
             Assert.True(File.Exists(Path.Combine(_mods, "A", "A.dll")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
         }
 
         [Fact]
         public void Recover_NewOnlyDeleted()
         {
-            Directory.CreateDirectory(Path.Combine(_mods, ".A.new"));
+            Directory.CreateDirectory(Path.Combine(_mods, ".A.modloader-new"));
             _f.Recover();
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
             Assert.False(Directory.Exists(Path.Combine(_mods, "A")));
         }
 
@@ -234,12 +234,12 @@ namespace PlateUpModLoader.Tests
         public void Recover_BothWithTargetDeletesLeftovers()
         {
             CopyDll(Path.Combine(_mods, "A"), "A");
-            Directory.CreateDirectory(Path.Combine(_mods, ".A.new"));
-            Directory.CreateDirectory(Path.Combine(_mods, ".A.old"));
+            Directory.CreateDirectory(Path.Combine(_mods, ".A.modloader-new"));
+            Directory.CreateDirectory(Path.Combine(_mods, ".A.modloader-old"));
             var log = _f.Recover();
             Assert.True(Directory.Exists(Path.Combine(_mods, "A")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.new")));
-            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.old")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-new")));
+            Assert.False(Directory.Exists(Path.Combine(_mods, ".A.modloader-old")));
             Assert.Equal(2, log.Count);
         }
 
@@ -256,9 +256,21 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
+        public void Recover_LeavesOtherPeoplesDotFoldersAlone()
+        {
+            CopyDll(Path.Combine(_mods, "B"), "B");
+            foreach (var n in new[] { ".A.old", ".A.new", ".B.old", ".B.new" })
+                CopyDll(Path.Combine(_mods, n), "Backup");
+            Assert.Empty(_f.Recover());
+            Assert.False(Directory.Exists(Path.Combine(_mods, "A")));
+            foreach (var n in new[] { ".A.old", ".A.new", ".B.old", ".B.new" })
+                Assert.True(File.Exists(Path.Combine(_mods, n, "Backup.dll")), n);
+        }
+
+        [Fact]
         public void Recover_OddFolderNamesAreSkipped()
         {
-            foreach (var n in new[] { ".new", "..old", "...new", "....new", "....old", "Plain" })
+            foreach (var n in new[] { ".modloader-new", "..modloader-old", "...modloader-new", "....modloader-old", "Plain" })
                 Directory.CreateDirectory(Path.Combine(_mods, n));
             File.WriteAllText(Path.Combine(_root, "sentinel.txt"), "s");
             var log = _f.Recover();
@@ -266,7 +278,7 @@ namespace PlateUpModLoader.Tests
             Assert.Empty(log);
             Assert.Empty(s.LeftoverNew);
             Assert.Empty(s.LeftoverOld);
-            foreach (var n in new[] { ".new", "..old", "...new", "....new", "....old", "Plain" })
+            foreach (var n in new[] { ".modloader-new", "..modloader-old", "...modloader-new", "....modloader-old", "Plain" })
                 Assert.True(Directory.Exists(Path.Combine(_mods, n)), n);
             Assert.True(Directory.Exists(_mods));
             Assert.True(File.Exists(Path.Combine(_root, "sentinel.txt")));
