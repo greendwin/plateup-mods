@@ -47,6 +47,11 @@ namespace PlateUpModLoader
             }
         }
 
+        private void LateUpdate()
+        {
+            if (Updater != null) PauseMenuHook.LateUpdate();
+        }
+
         // Other mods' PostActivate may run after ours, so the failed set is read on the first frame.
         private static void CollectFailedAtLoad()
         {

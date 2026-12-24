@@ -23,9 +23,9 @@ namespace PlateUpModLoader
         /// <summary>Controller mode: this player drives the window instead of their character.</summary>
         public static void Open(int playerId)
         {
-            if (_instance == null || _instance._open) return;
-            _instance.Show();
-            _instance.TakeControl(playerId);
+            if (_instance == null) return;
+            if (!_instance._open) _instance.Show(); // else F7 opened it, and this player takes it over
+            if (!_instance._hasPlayer) _instance.TakeControl(playerId);
         }
 
         /// <summary>Mouse mode: no player is locked.</summary>
