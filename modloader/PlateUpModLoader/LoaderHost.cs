@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using PlateUpModLoader.Core;
 using UnityEngine;
 
 namespace PlateUpModLoader
@@ -35,18 +33,18 @@ namespace PlateUpModLoader
             }
 
             if (Mod.LoadedAtStart == null) return; // the startup failed, and Mod logged why
-            if (Updater == null) Updater = new Updater(this);
+            if (Updater == null)
+            {
+                Updater = new Updater(this);
+                gameObject.AddComponent<LoaderWindow>().Init(Updater);
+            }
             Updater.Tick();
 
-            if (Input.GetKeyDown(KeyCode.F8)) ToggleFirstMod();
-        }
-
-        // TEMPORARY (Task 9): exercises commands until the window exists; removed in Task 10.
-        private void ToggleFirstMod()
-        {
-            var row = Updater.Rows.FirstOrDefault(r => r.Id != ModsFolder.LoaderId && r.Status != ModStatus.NotManaged);
-            if (row == null) { Mod.Log("F8: no managed mod"); return; }
-            Updater.Run(row.Id, row.Commands.Contains(ModCommand.Disable) ? ModCommand.Disable : ModCommand.Enable);
+            if (Input.GetKeyDown(KeyCode.F7))
+            {
+                if (LoaderWindow.IsOpen) LoaderWindow.Close();
+                else LoaderWindow.OpenMouse();
+            }
         }
 
         // Other mods' PostActivate may run after ours, so the failed set is read on the first frame.

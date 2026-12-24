@@ -279,7 +279,7 @@ public void Badge_Labels(int n, bool r, string s) => Assert.Equal(s, Badge.Label
 - HTTPS through `UnityWebRequest` works: `Fetched manifest: 404, 9 bytes` (no release exists yet).
 - F7 fires in both `InputSystem` `Keyboard.current.f7Key` and legacy `Input.GetKeyDown`, once each per press. Task 10 can use either, but not both.
 - The game's class library lacks some netstandard2.1 members. `string.Split(char, StringSplitOptions)` and `string.TrimEnd(char)` build and pass the net8 unit tests but don't exist in the game (`Config read failed: string[] string.Split(char,System.StringSplitOptions)`). Use the `char[]` overloads. `make -C modloader check-refs`, part of `build` and `deploy`, now fails on any such reference.
-- `file:///` override: not confirmed yet. The config read failed as above, so the default URL was used. Re-test with the fixed DLL.
+- `file:///` override: works, for the manifest and for zips (`Manifest: file:///…`, `Check: manifest local-test, 5 mods`, 2026-12-24).
 
 ### Task 9: The update loop
 

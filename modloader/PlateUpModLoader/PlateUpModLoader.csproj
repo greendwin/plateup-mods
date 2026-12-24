@@ -30,6 +30,7 @@
     <Reference Include="$(ManagedDir)\Unity.Entities.dll" Private="false" />
     <Reference Include="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="$(ManagedDir)\UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="$(ManagedDir)\Controllers.dll" Private="false" />
     <Reference Include="$(ManagedDir)\Newtonsoft.Json.dll" Private="false" />
     <Reference Include="$(ManagedDir)\System.IO.Compression.dll" Private="false" />
