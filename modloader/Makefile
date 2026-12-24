@@ -3,6 +3,7 @@
 #   make                 same as `make build`
 #   make build           build + zip ready for a release (dist\PlateUpModLoader-<version>.zip)
 #   make test            run the unit tests (no game needed)
+#   make check-refs      check that the game has every API the DLL uses (part of build and deploy)
 #   make deploy          build + copy to $(GAME_DIR)\Mods\PlateUpModLoader
 #   make clean           remove build output
 #
@@ -34,7 +35,7 @@ ZIP        := $(DIST_DIR)/PlateUpModLoader-$(VERSION).zip
 
 PS := powershell -NoProfile -ExecutionPolicy Bypass -Command
 
-.PHONY: all build compile deploy clean check-gamedir test
+.PHONY: all build compile check-refs deploy clean check-gamedir test
 
 all: build
 
@@ -47,11 +48,14 @@ endif
 compile: check-gamedir
 	"$(DOTNET)" build "$(PROJECT)" -c $(CONFIG) -p:Deploy=false -p:GameDir="$(GAME_DIR)" -nologo -v:minimal
 
-deploy: compile
+check-refs: compile
+	"$(DOTNET)" run --project ../tools/refcheck -- "$(GAME_DIR)/PlateUp_Data/Managed" "$(DLL)"
+
+deploy: check-refs
 	@$(PS) "if (Get-Process PlateUp -ErrorAction SilentlyContinue) { Write-Error 'PlateUp is running - close the game first (mods load at startup).'; exit 1 }"
 	@$(PS) "New-Item -ItemType Directory -Force -Path '$(MOD_DIR)' | Out-Null; Copy-Item -Force '$(DLL)' '$(MOD_DIR)'; Write-Host 'Deployed to $(MOD_DIR)'"
 
-build: compile
+build: check-refs
 	@$(PS) "Remove-Item -Recurse -Force '$(STAGE_DIR)' -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force -Path '$(STAGE_DIR)/Mods/PlateUpModLoader' | Out-Null; Copy-Item '$(DLL)' '$(STAGE_DIR)/Mods/PlateUpModLoader'; Copy-Item 'README.md','CHANGELOG.md' '$(STAGE_DIR)/Mods/PlateUpModLoader'; Compress-Archive -Force -Path '$(STAGE_DIR)/*' -DestinationPath '$(ZIP)'; Remove-Item -Recurse -Force '$(STAGE_DIR)'; Write-Host 'Created $(ZIP)'"
 
 clean:

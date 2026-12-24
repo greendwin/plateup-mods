@@ -11,7 +11,7 @@ namespace PlateUpModLoader.Core
         {
             v = null;
             if (string.IsNullOrEmpty(s)) return false;
-            var parts = s.Split('.');
+            var parts = s.Split(new[] { '.' });
             if (parts.Length != 3) return false;
             var n = new int[3];
             for (int i = 0; i < 3; i++)

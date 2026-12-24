@@ -14,7 +14,7 @@ namespace PlateUpModLoader.Core
         {
             var cfg = new LoaderConfig();
             if (string.IsNullOrEmpty(text)) return cfg;
-            foreach (var raw in text.Split('\n'))
+            foreach (var raw in text.Split(new[] { '\n' }))
             {
                 var line = raw.Trim();
                 if (line.Length == 0 || line[0] == '#') continue;

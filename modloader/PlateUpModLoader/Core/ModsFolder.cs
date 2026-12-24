@@ -176,7 +176,7 @@ namespace PlateUpModLoader.Core
             {
                 var name = entry.FullName.Replace('\\', '/');
                 if (name.EndsWith("/", StringComparison.Ordinal)) continue;
-                var segments = name.Split('/');
+                var segments = name.Split(new[] { '/' });
                 if (Path.IsPathRooted(name) || segments.Any(seg => seg.Length == 0 || seg == "." || seg == ".." || seg.IndexOf(':') >= 0))
                     throw new InvalidDataException("Zip entry escapes its folder: " + entry.FullName);
                 if (!name.StartsWith(prefix, StringComparison.Ordinal))
@@ -190,7 +190,7 @@ namespace PlateUpModLoader.Core
 
         private static void Extract(ZipArchiveEntry entry, string dest, string baseDir)
         {
-            var root = Path.GetFullPath(baseDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var root = Path.GetFullPath(baseDir).TrimEnd(new[] { Path.DirectorySeparatorChar }) + Path.DirectorySeparatorChar;
             if (!Path.GetFullPath(dest).StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Zip entry escapes its folder: " + entry.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(dest));

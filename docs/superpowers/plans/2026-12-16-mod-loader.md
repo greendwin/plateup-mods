@@ -275,6 +275,12 @@ public void Badge_Labels(int n, bool r, string s) => Assert.Equal(s, Badge.Label
 - [ ] **Step 4: Hand over to the user for the in-game check.** Launch the game and read `Player.log`. Expected: the loaded line; a 200 from GitHub (if the Task 3 release exists) or a 404 (if it doesn't); a `file:///` override also works; and which F7 API fired. Record the findings in this plan under Task 8 before continuing. If HTTPS fails, stop and report.
 - [ ] **Step 5: Commit** `feat(modloader): host object, startup recovery, fetch spike`.
 
+**Findings (in-game, 2026-12-20 and 2026-12-24):**
+- HTTPS through `UnityWebRequest` works: `Fetched manifest: 404, 9 bytes` (no release exists yet).
+- F7 fires in both `InputSystem` `Keyboard.current.f7Key` and legacy `Input.GetKeyDown`, once each per press. Task 10 can use either, but not both.
+- The game's class library lacks some netstandard2.1 members. `string.Split(char, StringSplitOptions)` and `string.TrimEnd(char)` build and pass the net8 unit tests but don't exist in the game (`Config read failed: string[] string.Split(char,System.StringSplitOptions)`). Use the `char[]` overloads. `make -C modloader check-refs`, part of `build` and `deploy`, now fails on any such reference.
+- `file:///` override: not confirmed yet. The config read failed as above, so the default URL was used. Re-test with the fixed DLL.
+
 ### Task 9: The update loop
 
 **Files:**
