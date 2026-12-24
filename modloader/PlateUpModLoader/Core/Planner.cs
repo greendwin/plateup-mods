@@ -63,6 +63,7 @@ namespace PlateUpModLoader.Core
 
         public static bool RestartPending(DiskSnapshot loadedAtStart, DiskSnapshot now)
         {
+            if (loadedAtStart.LoaderVersion != now.LoaderVersion) return true;
             if (loadedAtStart.Enabled.Count != now.Enabled.Count) return true;
             foreach (var kv in loadedAtStart.Enabled)
                 if (!now.Enabled.TryGetValue(kv.Key, out var v) || v != kv.Value) return true;

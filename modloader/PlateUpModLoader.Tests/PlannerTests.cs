@@ -108,6 +108,14 @@ namespace PlateUpModLoader.Tests
             Assert.True(Planner.RestartPending(Disk(D(("A", "0.1.0"))), Disk(disabled: D(("A", "0.1.0")))));
 
         [Fact]
+        public void RestartPending_LoaderStaged()
+        {
+            var start = Disk(); start.LoaderVersion = "0.1.0";
+            var now = Disk(); now.LoaderVersion = "0.2.0";
+            Assert.True(Planner.RestartPending(start, now));
+        }
+
+        [Fact]
         public void RestartPending_SameIsFalse() =>
             Assert.False(Planner.RestartPending(Disk(D(("A", "0.1.0"))), Disk(D(("A", "0.1.0")), D(("B", "1.0.0")))));
 

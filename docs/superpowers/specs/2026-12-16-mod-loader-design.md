@@ -74,7 +74,7 @@ Mods\PlateUpModLoader\data\cache\<id>-<version>.zip
 Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
 ```
 
-- **Install / update `X`:** extract the zip's `Mods/X/*` into `Mods\.X.new`. If `Mods\X` exists, rename it to `.X.old`. Rename `.X.new` to `X`, then delete `.X.old`.
+- **Install / update `X`:** extract the zip's `Mods/X/*` into `Mods\.X.new`. If `Mods\X` exists, rename it to `.X.old`. Rename `.X.new` to `X`, then delete `.X.old`. The installed folder's top-level `*.cfg` files are copied into `.X.new` first, so an update keeps the player's settings.
 - **Recovery at startup:** if `X` exists, delete any `.X.new`/`.X.old`. If `X` is missing and `.X.old` exists, rename `.X.old` back to `X` and delete `.X.new`. If only `.X.new` exists, delete it.
 - **Self-update** (`X = PlateUpModLoader`): replace only the top-level files, never the folder, because it holds `disabled\` and `data\`. Each file is written as `<name>.new` and then swapped in with `File.Replace`/`File.Move`. Leftover `*.new` files are deleted at startup.
 - **Versions on disk** are read from `<folder>\<id>.dll` with `AssemblyName.GetAssemblyName(...).Version`, formatted as `major.minor.build`. The csprojs already set it from `version.txt`. An unreadable DLL counts as `0.0.0`.

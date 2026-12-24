@@ -35,7 +35,6 @@
     <Reference Include="$(ManagedDir)\System.IO.Compression.dll" Private="false" />
     <Reference Include="$(ManagedDir)\UnityEngine.UnityWebRequestModule.dll" Private="false" />
     <Reference Include="$(ManagedDir)\UnityEngine.InputLegacyModule.dll" Private="false" />
-    <Reference Include="$(ManagedDir)\Unity.InputSystem.dll" Private="false" />
   </ItemGroup>
 
   <!-- Generate Mod.Version from $(Version). -->

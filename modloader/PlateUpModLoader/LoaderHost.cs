@@ -1,10 +1,8 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
 using PlateUpModLoader.Core;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace PlateUpModLoader
 {
@@ -12,6 +10,9 @@ namespace PlateUpModLoader
     public class LoaderHost : MonoBehaviour
     {
         public static LoaderHost Instance { get; private set; }
+
+        /// <summary>Null until the first frame, and for good when the loader could not start.</summary>
+        public Updater Updater { get; private set; }
 
         /// <summary>Creates the host if it doesn't exist. Idempotent; called from ECS every frame.</summary>
         public static void EnsureExists()
@@ -24,8 +25,6 @@ namespace PlateUpModLoader
         }
 
         private static bool _failedCollected;
-        // SPIKE (Task 8): replaced by Updater in Task 9
-        private static bool _spikeStarted;
 
         private void Update()
         {
@@ -35,41 +34,20 @@ namespace PlateUpModLoader
                 CollectFailedAtLoad();
             }
 
-            // SPIKE (Task 8): replaced by Updater in Task 9
-            if (!_spikeStarted)
-            {
-                _spikeStarted = true;
-                StartCoroutine(SpikeFetch());
-            }
+            if (Mod.LoadedAtStart == null) return; // the startup failed, and Mod logged why
+            if (Updater == null) Updater = new Updater(this);
+            Updater.Tick();
 
-            // SPIKE (Task 8): replaced by Updater in Task 9
-            try
-            {
-                var kb = UnityEngine.InputSystem.Keyboard.current;
-                if (kb == null)
-                {
-                    if (!_noKeyboardLogged) { _noKeyboardLogged = true; Mod.Log("InputSystem Keyboard.current is null (not available)"); }
-                }
-                else if (kb.f7Key.wasPressedThisFrame)
-                    Mod.Log("F7 pressed (InputSystem)");
-            }
-            catch (Exception e)
-            {
-                if (!_inputSystemFailLogged) { _inputSystemFailLogged = true; Mod.Log("InputSystem F7 check failed: " + e.Message); }
-            }
-            try
-            {
-                if (Input.GetKeyDown(KeyCode.F7))
-                    Mod.Log("F7 pressed (legacy Input)");
-            }
-            catch (Exception e)
-            {
-                if (!_legacyFailLogged) { _legacyFailLogged = true; Mod.Log("Legacy Input F7 check failed: " + e.Message); }
-            }
+            if (Input.GetKeyDown(KeyCode.F8)) ToggleFirstMod();
         }
 
-        // SPIKE (Task 8): log each input-API problem once, not every frame.
-        private static bool _noKeyboardLogged, _inputSystemFailLogged, _legacyFailLogged;
+        // TEMPORARY (Task 9): exercises commands until the window exists; removed in Task 10.
+        private void ToggleFirstMod()
+        {
+            var row = Updater.Rows.FirstOrDefault(r => r.Id != ModsFolder.LoaderId && r.Status != ModStatus.NotManaged);
+            if (row == null) { Mod.Log("F8: no managed mod"); return; }
+            Updater.Run(row.Id, row.Commands.Contains(ModCommand.Disable) ? ModCommand.Disable : ModCommand.Enable);
+        }
 
         // Other mods' PostActivate may run after ours, so the failed set is read on the first frame.
         private static void CollectFailedAtLoad()
@@ -84,39 +62,6 @@ namespace PlateUpModLoader
                 Mod.Log($"{failed.Count} mod(s) failed during load");
             }
             catch (Exception e) { Mod.Log("Could not read failed mods: " + e.Message); }
-        }
-
-        // SPIKE (Task 8): replaced by Updater in Task 9
-        private static IEnumerator SpikeFetch()
-        {
-            string url = ManifestUrl();
-            using (var req = UnityWebRequest.Get(url))
-            {
-                req.timeout = 30;
-                yield return req.SendWebRequest();
-                if (req.result == UnityWebRequest.Result.Success || req.responseCode > 0)
-                {
-                    long bytes = req.downloadHandler?.data?.LongLength ?? 0;
-                    Mod.Log($"Fetched manifest: {req.responseCode}, {bytes} bytes, etag {req.GetResponseHeader("ETag")}");
-                }
-                else
-                {
-                    Mod.Log($"Fetch failed: {req.error} ({url})");
-                }
-            }
-        }
-
-        // SPIKE (Task 8): replaced by Updater in Task 9
-        private static string ManifestUrl()
-        {
-            try
-            {
-                var path = Mod.Folder?.ConfigPath;
-                if (path != null && File.Exists(path))
-                    return LoaderConfig.Parse(File.ReadAllText(path)).ManifestUrl;
-            }
-            catch (Exception e) { Mod.Log("Config read failed: " + e.Message); }
-            return LoaderConfig.DefaultManifestUrl;
         }
     }
 }

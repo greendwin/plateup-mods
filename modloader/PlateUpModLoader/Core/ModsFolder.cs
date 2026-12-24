@@ -118,6 +118,10 @@ namespace PlateUpModLoader.Core
                         DeleteDir(newDir);
                         Directory.CreateDirectory(newDir);
                         foreach (var e in entries) Extract(e.Entry, Path.Combine(newDir, e.Rel.Replace('/', Path.DirectorySeparatorChar)), newDir);
+                        // The player's settings live next to the DLL; an update must not reset them.
+                        if (Directory.Exists(target))
+                            foreach (var cfg in Directory.GetFiles(target, "*.cfg"))
+                                File.Copy(cfg, Path.Combine(newDir, Path.GetFileName(cfg)), true);
                     }
                 }
             }
@@ -280,6 +284,21 @@ namespace PlateUpModLoader.Core
                     log.Add("Deleted leftover " + Path.GetFileName(f));
                 }
             return log;
+        }
+
+        // ---- state ----------------------------------------------------------------------
+
+        /// <summary>The text of state.json, or null when there is none.</summary>
+        public string ReadState() => File.Exists(StatePath) ? File.ReadAllText(StatePath) : null;
+
+        /// <summary>Replaces state.json in one step, so a crash can't leave half a file.</summary>
+        public void WriteState(string json)
+        {
+            Directory.CreateDirectory(DataDir);
+            var tmp = StatePath + ".new";
+            File.WriteAllText(tmp, json);
+            if (File.Exists(StatePath)) File.Replace(tmp, StatePath, null);
+            else File.Move(tmp, StatePath);
         }
 
         // ---- cache ----------------------------------------------------------------------

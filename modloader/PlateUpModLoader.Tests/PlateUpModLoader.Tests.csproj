@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="../PlateUpModLoader/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../PlateUpModLoader/Worker.cs" Link="Worker.cs" />
   </ItemGroup>
 
   <ItemGroup>

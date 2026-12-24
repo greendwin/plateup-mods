@@ -70,6 +70,29 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
+        public void InstallZip_KeepsThePlayersConfig()
+        {
+            var a = Path.Combine(_mods, "A");
+            CopyDll(a, "A");
+            File.WriteAllText(Path.Combine(a, "A.cfg"), "mine");
+            File.WriteAllText(Path.Combine(a, "stale.txt"), "old");
+            _f.InstallZip("A", MakeZip("a.zip", ("Mods/A/A.dll", DllBytes()), ("Mods/A/A.cfg", B("default"))));
+
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(a, "A.cfg")));
+            Assert.False(File.Exists(Path.Combine(a, "stale.txt")));
+        }
+
+        [Fact]
+        public void State_SavedAndReadBack()
+        {
+            Assert.Null(_f.ReadState());
+            _f.WriteState("one");
+            _f.WriteState("two");
+            Assert.Equal("two", _f.ReadState());
+            Assert.Equal(new[] { _f.StatePath }, Directory.GetFiles(_f.DataDir));
+        }
+
+        [Fact]
         public void Scan_ReadsLoaderVersion()
         {
             Assert.Null(_f.Scan().LoaderVersion);
