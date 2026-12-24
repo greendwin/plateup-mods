@@ -13,6 +13,7 @@ namespace PlateUpModLoader
     public class LoaderWindow : MonoBehaviour, IInputConsumer
     {
         private const int MaxVisibleRows = 8;
+        private const int FirstMod = 1;
         private const float RepeatDelay = 0.5f;
         private const float RepeatInterval = 0.1f;
 
@@ -46,7 +47,7 @@ namespace PlateUpModLoader
         private bool _skipFirstInput;
         private int _playerId;
         private InputLock.Lock _lock;
-        private int _row; // the last one, after the mods, is the "Check now" button
+        private int _row; // top to bottom: 0 is Close, then the mods from FirstMod, then Check now
         private int _action;
         private int _top;
         private int _visible = MaxVisibleRows;
@@ -63,7 +64,8 @@ namespace PlateUpModLoader
         private void Show()
         {
             _open = true;
-            _row = _action = _top = 0;
+            _row = FirstMod;
+            _action = _top = 0;
             _cursorWasVisible = Cursor.visible;
             _cursorWasLocked = Cursor.lockState;
         }
@@ -130,7 +132,7 @@ namespace PlateUpModLoader
             }
 
             RefreshRows();
-            int count = _rows.Count + 1;
+            int count = CheckNowRow + 1;
             float dt = Time.unscaledDeltaTime;
             int up = _up.Update(IsDown(state.MenuUp), dt);
             int down = _down.Update(IsDown(state.MenuDown), dt);
@@ -141,7 +143,7 @@ namespace PlateUpModLoader
             else if (down > 0)
                 _row = state.MenuDown == ButtonState.Pressed ? MenuCursor.Move(_row, 1, count) : MenuCursor.Clamp(_row, down, count);
             if (_row != before) _action = 0;
-            if (_row < count - 1) _top = MenuCursor.ScrollTop(_row, _top, _visible);
+            if (_row < CheckNowRow) _top = MenuCursor.ScrollTop(Mathf.Max(0, _row - FirstMod), _top, _visible);
 
             var commands = SelectedCommands();
             if (state.MenuLeft == ButtonState.Pressed) _action = MenuCursor.Clamp(_action, -1, commands.Count);
@@ -149,8 +151,13 @@ namespace PlateUpModLoader
 
             if (state.IsAdvancingMenu || state.InteractAction == ButtonState.Pressed)
             {
-                if (_row == count - 1) _updater.CheckNow();
-                else if (commands.Count > 0) _updater.Run(_rows[_row].Id, commands[_action]);
+                if (_row == 0)
+                {
+                    Hide();
+                    return InputConsumerState.Terminated;
+                }
+                if (_row == CheckNowRow) _updater.CheckNow();
+                else if (commands.Count > 0) _updater.Run(_rows[_row - FirstMod].Id, commands[_action]);
             }
             return InputConsumerState.Consumed;
         }
@@ -160,13 +167,15 @@ namespace PlateUpModLoader
         private static readonly List<ModCommand> NoCommands = new List<ModCommand>();
 
         private List<ModCommand> SelectedCommands() =>
-            _row < _rows.Count ? _rows[_row].Commands : NoCommands;
+            _row >= FirstMod && _row < CheckNowRow ? _rows[_row - FirstMod].Commands : NoCommands;
+
+        private int CheckNowRow => FirstMod + _rows.Count;
 
         /// <summary>The rows and their commands change while the window is open.</summary>
         private void RefreshRows()
         {
             _rows = _updater.Rows.FindAll(IsWorthShowing);
-            _row = MenuCursor.Clamp(_row, 0, _rows.Count + 1);
+            _row = MenuCursor.Clamp(_row, 0, CheckNowRow + 1);
             _action = RowCursor.ClampAction(_action, SelectedCommands().Count);
         }
 
@@ -254,9 +263,9 @@ namespace PlateUpModLoader
             Label(new Rect(x, y, titleWidth, controlHeight), title, _bold, TextColor);
             Label(new Rect(x + titleWidth + gap, y, versionWidth, controlHeight), Mod.Version, _text, MutedColor);
             float noteX = x + titleWidth + versionWidth + gap * 4f;
-            if (_updater.BadgeText != Badge.Label(0, false))
-                Label(new Rect(noteX, y, x + w - _buttonWidth - gap - noteX, controlHeight), Pending(_updater.BadgeText), _text, Amber);
-            if (Button(new Rect(x + w - _buttonWidth, y, _buttonWidth, controlHeight), "Close", ButtonColor, true, false)) click = Hide;
+            if (_updater.Pending != null)
+                Label(new Rect(noteX, y, x + w - _buttonWidth - gap - noteX, controlHeight), _updater.Pending, _text, Amber);
+            if (Button(new Rect(x + w - _buttonWidth, y, _buttonWidth, controlHeight), "Close", ButtonColor, true, _hasPlayer && _row == 0)) click = Hide;
 
             y = area.y + header;
             if (Event.current.type == EventType.ScrollWheel && area.Contains(Event.current.mousePosition))
@@ -273,7 +282,7 @@ namespace PlateUpModLoader
             {
                 var row = _rows[i];
                 var card = new Rect(x, y + (i - _top) * rowStep, w, cardHeight);
-                bool selected = _hasPlayer && i == _row;
+                bool selected = _hasPlayer && i == _row - FirstMod;
                 Fill(card, selected ? SelectedCardColor : CardColor, font * 0.35f);
 
                 // Right: the commands, each in its own slot so the same command lines up between rows.
@@ -312,7 +321,7 @@ namespace PlateUpModLoader
             string checkText = _updater.IsChecking ? "Checking..." : "Check now";
             float checkWidth = Mathf.Max(_buttonWidth, Width(_text, "Checking...") + font * 1.2f);
             if (Button(new Rect(x + w - checkWidth, y, checkWidth, controlHeight), checkText, ButtonColor,
-                !_updater.IsChecking && !Updater.DayInProgress, _hasPlayer && _row == _rows.Count))
+                !_updater.IsChecking && !Updater.DayInProgress, _hasPlayer && _row == CheckNowRow))
                 click = _updater.CheckNow;
             string checkedAt = "Last check: " + LastCheck(_updater.LastCheckUtc);
             if (_rows.Count > _visible) checkedAt = $"{_top + 1}-{end} of {_rows.Count}     " + checkedAt;
@@ -359,13 +368,6 @@ namespace PlateUpModLoader
                 case ModStatus.Failed: return Red;
                 default: return MutedColor;
             }
-        }
-
-        /// <summary>"Mods (2 new, restart to apply)" is the pause menu's label; the title only needs what's inside.</summary>
-        private static string Pending(string badge)
-        {
-            int open = badge.IndexOf('('), close = badge.LastIndexOf(')');
-            return open < 0 || close < open ? badge : badge.Substring(open + 1, close - open - 1);
         }
 
         /// <summary>Every mod here is a "PlateUp Something"; the first word only makes the list harder to scan.</summary>

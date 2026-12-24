@@ -11,7 +11,7 @@ Why: today each mod is a manual download and a manual update, so players run sta
 - **Release:** `make release` at the repo root builds and tests every mod, writes `manifest.json`, and publishes a GitHub Release on `greendwin/plateup-mods`. Run locally from Git Bash, with no CI.
 - **Loader:** an ordinary KitchenMods mod, `PlateUpModLoader`. It checks the manifest in the background, auto-updates installed and enabled mods, offers new ones, and supports Install / Disable / Enable / Remove / Roll back / Dismiss.
 - **Changes apply on the next launch.** The loader edits `Mods\` while the game runs, and the UI says "restart to apply".
-- **UI:** a "Mods" button in the pause menu, with a badge, opens the loader window. F7 opens the same window anywhere.
+- **UI:** a "Mod Loader" button at the top of the pause menu, with a badge, opens the loader window. F7 opens the same window anywhere.
 - Same conventions as the other mods: the folder is `modloader/`, the project is `PlateUpModLoader`, the log prefix is `[PlateUp Mod Loader]`, the display name is *PlateUp Mod Loader*, and it starts at version `0.1.0`.
 
 ## Non-goals
@@ -97,15 +97,15 @@ Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
   - `held` is cleared once the manifest has a higher version.
 - **Restart pending:** the enabled set and versions on disk differ from the snapshot taken in `PostActivate`, which is what the game loaded.
 - **Row status:** `Enabled`, `RestartToApply`, `Disabled`, `New`, `NotInstalled` (dismissed or removed: listed after the others with Install, and not counted by the badge), `Failed` (the game's `ModPreload.Mods` entry with that name is `FailedDuringLoad`), `NotManaged`. While a download or command runs, the row shows a busy marker and its last error.
-- **Badge:** `Mods`, `Mods (2 new)`, `Mods (restart to apply)`, `Mods (2 new, restart to apply)`.
+- **Badge:** the pause-menu button says `Mod Loader`, with an amber `*` when a restart is needed or a blue one when there are only new mods. The window's title spells it out: `2 new`, `restart to apply`, `2 new, restart to apply`.
 - Disk and hashing work runs on one background worker, one job at a time. Results go back to the main thread.
 - Logs: `[PlateUp Mod Loader] …` with one line per check result, download, install, move and error.
 
 ### UI
 
-- **Pause menu:** a `ModsMainMenu : MainMenu` calls `base.Setup` and adds a button labelled with the badge. Each frame the host finds `PlayerPauseView`s whose `Menus[typeof(MainMenu)]` isn't ours, swaps ours in by reflection, and calls `Redraw()`. Pressing the button closes the pause menu and opens the window for that player. If the swap visibly flickers in game, switch to bundling Harmony and postfixing `MainMenu.Setup`.
+- **Pause menu:** a `ModsMainMenu : MainMenu` adds a button labelled with the badge, then calls `base.Setup`. Each frame the host finds `PlayerPauseView`s whose `Menus[typeof(MainMenu)]` isn't ours, swaps ours in by reflection (keeping the original's event handlers), and shows the menu again through `SetMenu`. Pressing the button closes the pause menu and opens the window for that player. If the swap visibly flickers in game, switch to bundling Harmony and postfixing `MainMenu.Setup`.
 - **Window:** IMGUI, centred and readable from the couch (Blue Shop sizing). There's one row per manifest mod plus one per not-managed folder (the loader's own row shows only when it has something to say, since the title has its version), each showing the name, description, versions (`0.1.0 → 0.2.0` when an update is staged), status and the available actions. The footer shows the last check time, the last error, and **Check now**.
-- **Input:** when opened from the pause menu, the window locks that player (`PlayerLockState.NonPause`) and consumes their input, as Blue Shop's picker does. Up and down pick a row, left and right pick an action, confirm runs it, and back closes. The mouse always works. **F7** toggles the window in mouse mode, with no player lock. The cursor is made visible while the window is open.
+- **Input:** when opened from the pause menu, the window locks that player (`PlayerLockState.NonPause`) and consumes their input, as Blue Shop's picker does. Up and down pick a row (or Close and Check now), left and right pick an action, confirm runs it, and back closes. The mouse always works. **F7** toggles the window in mouse mode, with no player lock. The cursor is made visible while the window is open.
 
 ## Left to the builder
 
@@ -115,7 +115,7 @@ Mods\.<id>.new  Mods\.<id>.old              swap leftovers (dot = never loaded)
 
 ## Manual tests in the game
 
-- Fresh install with only the loader: the badge shows `Mods (5 new)`, and Install writes `Mods\<id>` and says restart. After a restart the mod loads.
+- Fresh install with only the loader: the button has a blue star, the window says `5 new`, and Install writes `Mods\<id>` and says restart. After a restart the mod loads.
 - Publish a higher version (a pre-release with the `ManifestUrl` override): it auto-updates, and the badge says restart.
 - Disable, restart: the mod doesn't load. Enable, restart: it loads.
 - Remove: the folder and its cache are gone, and the mod isn't offered again until a higher version.

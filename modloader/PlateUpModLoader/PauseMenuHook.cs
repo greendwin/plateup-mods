@@ -33,7 +33,7 @@ namespace PlateUpModLoader
             catch (Exception e)
             {
                 _off = true;
-                Mod.Log("No Mods button in the pause menu, use F7: " + (e is TargetInvocationException ? e.InnerException : e));
+                Mod.Log("No Mod Loader button in the pause menu, use F7: " + (e is TargetInvocationException ? e.InnerException : e));
             }
         }
 

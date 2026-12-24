@@ -42,7 +42,9 @@ namespace PlateUpModLoader
         }
 
         public List<ModRow> Rows { get; private set; } = new List<ModRow>();
-        public string BadgeText { get; private set; } = Badge.Label(0, false);
+        /// <summary>What needs the player's attention, or null.</summary>
+        public string Pending { get; private set; }
+        public string MenuLabel { get; private set; } = Badge.MenuName;
         public DateTime? LastCheckUtc => _state.LastCheckUtc;
         public string LastError => _state.LastError;
         public bool IsChecking { get; private set; }
@@ -343,8 +345,10 @@ namespace PlateUpModLoader
         {
             Rows = Planner.Rows(_manifest, _state, Mod.LoadedAtStart, _disk, Mod.FailedAtLoad,
                 id => _cached.TryGetValue(id, out var versions) ? versions : null, Mod.Version, _busy, _errors);
-            BadgeText = Badge.Label(Planner.Offers(_manifest, _state, _disk, Mod.Version).Count,
-                Planner.RestartPending(Mod.LoadedAtStart, _disk));
+            int offers = Planner.Offers(_manifest, _state, _disk, Mod.Version).Count;
+            bool restart = Planner.RestartPending(Mod.LoadedAtStart, _disk);
+            Pending = Badge.Pending(offers, restart);
+            MenuLabel = Badge.MenuLabel(offers, restart);
         }
     }
 }
