@@ -22,7 +22,7 @@ The loader manages only your own game. In multiplayer only the host needs the mo
 
 ## Use
 
-Open the pause menu and choose **Mod Loader**, or press **F7** anywhere. A star after the name means there is something to see: blue for new mods, amber when you need to restart the game.
+Open the pause menu and choose **Mod Loader**, or press **F7** anywhere. The top of the window tells you when there are new mods or when you need to restart the game.
 
 From the pause menu, use the keyboard or controller: up and down to pick a mod, left and right to pick an action, confirm to run it, back to close. Your character stays still while the window is open. The mouse always works. If you open the window with F7, use the mouse.
 

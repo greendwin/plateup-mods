@@ -1,6 +1,5 @@
 using System.Reflection;
 using Kitchen;
-using PlateUpModLoader.Core;
 
 namespace PlateUpModLoader
 {
@@ -19,7 +18,7 @@ namespace PlateUpModLoader
 
         public override void Setup(int player_id)
         {
-            AddButton(LoaderHost.Instance?.Updater?.MenuLabel ?? Badge.MenuName, _ => OpenWindow(player_id));
+            AddButton("Mod Loader", _ => OpenWindow(player_id));
             base.Setup(player_id);
         }
 

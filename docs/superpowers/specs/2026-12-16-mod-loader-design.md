@@ -97,7 +97,7 @@ Mods\.<id>.modloader-new  Mods\.<id>.modloader-old   swap leftovers (dot = never
   - `held` is cleared once the manifest has a higher version.
 - **Restart pending:** the enabled set and versions on disk differ from the snapshot taken in `PostActivate`, which is what the game loaded.
 - **Row status:** `Enabled`, `RestartToApply`, `Disabled`, `New`, `NotInstalled` (dismissed or removed: listed after the others with Install, and not counted by the badge), `Failed` (the game's `ModPreload.Mods` entry with that name is `FailedDuringLoad`), `NotManaged`. While a download or command runs, the row shows a busy marker and its last error.
-- **Badge:** the pause-menu button says `Mod Loader`, with an amber `*` when a restart is needed or a blue one when there are only new mods. The window's title spells it out: `2 new`, `restart to apply`, `2 new, restart to apply`.
+- **Badge:** the pause-menu button always says just `Mod Loader`. The window's title says what is pending: `2 new`, `restart to apply`, `2 new, restart to apply`.
 - Disk and hashing work runs on one background worker, one job at a time. Results go back to the main thread.
 - Logs: `[PlateUp Mod Loader] …` with one line per check result, download, install, move and error.
 
@@ -115,7 +115,7 @@ Mods\.<id>.modloader-new  Mods\.<id>.modloader-old   swap leftovers (dot = never
 
 ## Manual tests in the game
 
-- Fresh install with only the loader: the button has a blue star, the window says `5 new`, and Install writes `Mods\<id>` and says restart. After a restart the mod loads.
+- Fresh install with only the loader: the window says `5 new`, and Install writes `Mods\<id>` and says restart. After a restart the mod loads.
 - Publish a higher version (a pre-release with the `ManifestUrl` override): it auto-updates, and the badge says restart.
 - Disable, restart: the mod doesn't load. Enable, restart: it loads.
 - Remove: the folder and its cache are gone, and the mod isn't offered again until a higher version.
