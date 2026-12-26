@@ -22,7 +22,8 @@ namespace PlateUpBlueShop
         // Snapshots render a prefab with a camera; spread the first ones over a few frames.
         private const int IconsPerFrame = 2;
 
-        // Appliance ID -> its picture (null when it has none). The game caches the textures too.
+        // Appliance ID -> its picture, or null when there is none; those are tried again the next time the
+        // menu opens. The game caches the textures too.
         private static readonly Dictionary<int, Texture2D> Icons = new Dictionary<int, Texture2D>();
 
         private static PickerMenu _instance;
@@ -41,7 +42,6 @@ namespace PlateUpBlueShop
         }
 
         private bool _active;
-        private bool _skipFirstInput;
         private int _playerId;
         private InputLock.Lock _lock;
         private int _cursor;
@@ -89,6 +89,17 @@ namespace PlateUpBlueShop
             }
         }
 
+        /// <summary>A picture that failed to load, or whose texture the game destroyed, gets another try.</summary>
+        private static void ForgetMissingIcons()
+        {
+            var missing = new List<int>();
+            foreach (var icon in Icons)
+                if (icon.Value == null) // also true for a destroyed texture
+                    missing.Add(icon.Key);
+            foreach (int id in missing)
+                Icons.Remove(id);
+        }
+
         private static Texture2D Snapshot(int applianceId)
         {
             try
@@ -116,7 +127,7 @@ namespace PlateUpBlueShop
             if (_cursor < 0)
                 _cursor = 0;
             _top = MenuCursor.ScrollTop(_cursor, 0, VisibleRows);
-            _skipFirstInput = true;
+            ForgetMissingIcons();
             _up = new KeyRepeat(RepeatDelay, RepeatInterval);
             _down = new KeyRepeat(RepeatDelay, RepeatInterval);
             LocalInputSourceConsumers.Register(this);
@@ -143,12 +154,6 @@ namespace PlateUpBlueShop
                 return InputConsumerState.NotConsumed;
             if (player_id != _playerId)
                 return InputConsumerState.NotConsumed;
-            // The press that opened the menu must not also act in it.
-            if (_skipFirstInput)
-            {
-                _skipFirstInput = false;
-                return InputConsumerState.Consumed;
-            }
 
             var entries = PickerBridge.Entries;
             int count = entries?.Count ?? 0;
@@ -188,6 +193,19 @@ namespace PlateUpBlueShop
             return t;
         }
 
+        private GUIStyle _label, _right, _box;
+        private int _styledFor;
+
+        private void EnsureStyles(int fontSize)
+        {
+            if (_styledFor == fontSize)
+                return;
+            _styledFor = fontSize;
+            _label = new GUIStyle(GUI.skin.label) { fontSize = fontSize, alignment = TextAnchor.MiddleLeft };
+            _right = new GUIStyle(_label) { alignment = TextAnchor.MiddleRight };
+            _box = new GUIStyle(GUI.skin.box) { fontSize = fontSize };
+        }
+
         private void OnGUI()
         {
             if (!_active || PickerBridge.Entries == null)
@@ -201,19 +219,17 @@ namespace PlateUpBlueShop
             float height = rowHeight * (VisibleRows + 3);
             var area = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
 
-            var label = new GUIStyle(GUI.skin.label) { fontSize = fontSize, alignment = TextAnchor.MiddleLeft };
-            var right = new GUIStyle(label) { alignment = TextAnchor.MiddleRight };
-            var box = new GUIStyle(GUI.skin.box) { fontSize = fontSize };
+            EnsureStyles(fontSize);
 
             if (_background == null)
                 _background = Solid(new Color(0.08f, 0.08f, 0.1f, 1f));
             GUI.DrawTexture(area, _background);
-            GUI.Box(area, "Pick a blueprint", box);
+            GUI.Box(area, "Pick a blueprint", _box);
             float x = area.x + fontSize, y = area.y + rowHeight, w = area.width - 2 * fontSize;
 
             if (entries.Count == 0)
             {
-                GUI.Label(new Rect(x, y, w, rowHeight), "No blueprints available", label);
+                GUI.Label(new Rect(x, y, w, rowHeight), "No blueprints available", _label);
             }
             else
             {
@@ -225,17 +241,17 @@ namespace PlateUpBlueShop
                     string current = e.Appliance == PickerBridge.CurrentAppliance ? " (current)" : "";
                     float rowY = y + (i - _top) * rowHeight;
                     float markerWidth = fontSize * 1.2f;
-                    GUI.Label(new Rect(x, rowY, markerWidth, rowHeight), marker, label);
+                    GUI.Label(new Rect(x, rowY, markerWidth, rowHeight), marker, _label);
                     if (Icons.TryGetValue(e.Appliance, out var icon) && icon != null)
                         GUI.DrawTexture(new Rect(x + markerWidth, rowY + 2f, iconSize, iconSize), icon, ScaleMode.ScaleToFit);
                     float textX = x + markerWidth + iconSize + fontSize * 0.5f;
                     var row = new Rect(textX, rowY, x + w - textX, rowHeight);
-                    GUI.Label(row, e.Name + current, label);
-                    GUI.Label(row, "$" + e.Price, right);
+                    GUI.Label(row, e.Name + current, _label);
+                    GUI.Label(row, "$" + e.Price, _right);
                 }
             }
 
-            GUI.Label(new Rect(x, area.yMax - rowHeight * 1.2f, w, rowHeight), "[Confirm] pick   [Back] cancel", label);
+            GUI.Label(new Rect(x, area.yMax - rowHeight * 1.2f, w, rowHeight), "[Confirm] pick   [Back] cancel", _label);
         }
     }
 }
