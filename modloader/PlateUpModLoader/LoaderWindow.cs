@@ -44,7 +44,6 @@ namespace PlateUpModLoader
         private List<ModRow> _rows = new List<ModRow>(); // what the window lists, refreshed before every use
         private bool _open;
         private bool _hasPlayer;
-        private bool _skipFirstInput;
         private int _playerId;
         private InputLock.Lock _lock;
         private int _row; // top to bottom: 0 is Close, then the mods from FirstMod, then Check now
@@ -77,7 +76,6 @@ namespace PlateUpModLoader
             var source = InputSourceIdentifier.DefaultInputSource;
             if (source == null) return;
             _playerId = playerId;
-            _skipFirstInput = true;
             _up = new KeyRepeat(RepeatDelay, RepeatInterval);
             _down = new KeyRepeat(RepeatDelay, RepeatInterval);
             LocalInputSourceConsumers.Register(this);
@@ -129,12 +127,8 @@ namespace PlateUpModLoader
         {
             if (!_open || !_hasPlayer || player_id != _playerId)
                 return InputConsumerState.NotConsumed;
-            // The press that opened the window must not also act in it.
-            if (_skipFirstInput)
-            {
-                _skipFirstInput = false;
-                return InputConsumerState.Consumed;
-            }
+            // The press on the pause menu's button never gets here: that menu consumed it, and by the next frame
+            // it is no longer Pressed.
             if (state.IsCancellingMenu)
             {
                 Hide();
