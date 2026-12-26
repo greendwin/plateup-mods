@@ -134,32 +134,15 @@ namespace PlateUpModLoader
         /// <summary>Takes the lock and reads the state, or sets ReadOnlyReason. Then shows what is on disk.</summary>
         private IEnumerator Open()
         {
-            string reason = null;
-            Exception cause = null;
-            LoaderState state = null;
-            var setAside = false;
-            var job = Do(() =>
-            {
-                reason = _folder.TryLock(out cause);
-                if (reason == null)
-                {
-                    Mod.Recover();
-                    state = _folder.LoadState(out setAside);
-                }
-                else LoaderState.TryParse(_folder.ReadState(), out state); // just to show the list; the file is the other game's
-            });
+            FolderOpening opening = null;
+            var lastReason = ReadOnlyReason;
+            var job = Do(() => opening = FolderOpening.Open(_folder, Mod.Recover, lastReason));
             while (!job.Finished) yield return null;
-            if (job.Error != null && reason == null)
+            foreach (var line in opening.Log) Mod.Log(line);
+            ReadOnlyReason = opening.ReadOnlyReason;
+            if (opening.State != null)
             {
-                reason = job.Error.Message;
-                cause = job.Error.InnerException;
-            }
-            if (setAside) Mod.Log("The saved state was corrupt: kept as state.json.bad, starting afresh");
-            if (reason != ReadOnlyReason) Mod.Log(reason == null ? "The mods can be managed now" : "Read-only: " + reason + (cause == null ? "" : $" ({cause.Message})"));
-            ReadOnlyReason = reason;
-            if (state != null)
-            {
-                _state = state;
+                _state = opening.State;
                 _manifest = _state.CachedManifest();
             }
             yield return Refresh();
