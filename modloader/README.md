@@ -12,11 +12,13 @@ A **PlateUp** code mod that keeps the mods from [this repository](https://github
   | Install | Downloads and installs the mod |
   | Dismiss | Stops announcing a new mod until it has a newer version. It stays at the end of the list, so you can still install it |
   | Disable / Enable | Turns the mod off without deleting it, and back on. Disabled mods aren't updated until you enable them |
-  | Remove | Deletes the mod and its settings |
+  | Remove | Deletes the mod and its settings. Press it twice: the button first asks "Really remove?" |
   | Roll back | Returns to the previous version, if the loader still has it. The mod then stays there until a version newer than the one you left comes out |
+  | Update | Shown after a roll back: returns to the newer version, and automatic updates continue |
 
 - **Changes apply on the next launch.** The game loads mods only when it starts, so nothing changes in the middle of a run.
 - **Other mods are left alone.** Mods that aren't from this repository are listed as not managed and never touched. A mod you built yourself with a newer version is never downgraded.
+- **One game at a time.** If you run two games from the same folder, the first one manages the mods. The second shows the list without buttons and says why.
 
 The loader manages only your own game. In multiplayer only the host needs the mods.
 
@@ -38,6 +40,8 @@ From the pause menu, use the keyboard or controller: up and down to pick a mod, 
 **Already have some of these mods?** Leave them where they are. The loader finds them and keeps them updated.
 
 **Uninstall:** close the game and delete `<GameDir>\Mods\PlateUpModLoader\`. Enabled mods stay installed, without updates. Disabled mods are stored inside that folder and are deleted with it, so first enable the ones you want to keep.
+
+**Don't rename the loader's folder.** Outside `Mods\PlateUpModLoader` the loader still manages your mods, but it doesn't update itself.
 
 ## Privacy and safety
 
@@ -82,7 +86,9 @@ make clean
 
 - **Layout:** `Core/` is plain C# without Unity, and unit-tested. `ModsFolder` does every disk operation, and `Planner` turns the manifest, the saved state and the disk into updates and window rows. The rest is a thin Unity shell: `LoaderHost` (created on demand from an ECS system), `Updater` (checks, downloads, commands), `Worker` (one background thread for disk work), `LoaderWindow` (IMGUI) and `PauseMenuHook`.
 - **Why it can edit `Mods\` while the game runs:** the game reads every DLL into memory at startup, so the files aren't locked. It skips folders whose name starts with a dot, so an update is prepared in `Mods\.<id>.modloader-new` and swapped in with renames. Leftovers are cleaned up at the next start.
-- **Files:** `disabled\<id>\` holds disabled mods. `data\state.json` holds the last manifest and the dismissed and held versions. `data\cache\` holds the current and previous zip of each mod, which is what Roll back uses.
+- **Files:** `disabled\<id>\` holds disabled mods. `data\state.json` holds the last manifest and the dismissed and held versions. `data\cache\` holds the current and previous zip of each mod, which is what Roll back uses. `data\loader.lock` is held open by the game that manages the mods.
+- **Read-only mode:** when another game holds the lock, or `state.json` can't be read, nothing is checked, changed or saved, so the player's choices aren't overwritten. The next check (hourly, or **Check now**) tries again. A corrupt `state.json` is renamed to `state.json.bad`, and the loader starts afresh.
+- **Keep the default manifest URL on schema 1.** Released loaders reject any other schema, so they could not update themselves to a loader that understands a new one. Publish a new schema under another file name.
 - **Pause menu:** the game has no hook for extra buttons and rebuilds its menus every time one opens. `PauseMenuHook` replaces the game's `MainMenu` with `ModsMainMenu` by reflection, in `LateUpdate`, before the frame is drawn. The new menu takes over the original's event handlers, which the game attaches only when it creates its menus. If a game update breaks this, the hook logs it and turns itself off, and F7 still works.
 - **The game's class library lacks some netstandard2.1 members**, such as `string.Split(char)`. Code that uses them compiles but fails in the game. `make check-refs` finds them.
 - **Releases:** see "Release" in the [root README](https://github.com/greendwin/plateup-mods#release).

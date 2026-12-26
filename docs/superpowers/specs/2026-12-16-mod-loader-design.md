@@ -9,7 +9,7 @@ Why: today each mod is a manual download and a manual update, so players run sta
 ## Goals
 
 - **Release:** `make release` at the repo root builds and tests every mod, writes `manifest.json`, and publishes a GitHub Release on `greendwin/plateup-mods`. Run locally from Git Bash, with no CI.
-- **Loader:** an ordinary KitchenMods mod, `PlateUpModLoader`. It checks the manifest in the background, auto-updates installed and enabled mods, offers new ones, and supports Install / Disable / Enable / Remove / Roll back / Dismiss.
+- **Loader:** an ordinary KitchenMods mod, `PlateUpModLoader`. It checks the manifest in the background, auto-updates installed and enabled mods, offers new ones, and supports Install / Update / Disable / Enable / Remove / Roll back / Dismiss.
 - **Changes apply on the next launch.** The loader edits `Mods\` while the game runs, and the UI says "restart to apply".
 - **UI:** a "Mod Loader" button at the top of the pause menu, with a badge, opens the loader window. F7 opens the same window anywhere.
 - Same conventions as the other mods: the folder is `modloader/`, the project is `PlateUpModLoader`, the log prefix is `[PlateUp Mod Loader]`, the display name is *PlateUp Mod Loader*, and it starts at version `0.1.0`.
@@ -69,14 +69,15 @@ Mods\<id>\                                  enabled mods (the game loads them)
 Mods\PlateUpModLoader\PlateUpModLoader.dll  the loader
 Mods\PlateUpModLoader\PlateUpModLoader.cfg  optional:  ManifestUrl = <url or file:///…>
 Mods\PlateUpModLoader\disabled\<id>\        disabled mods (never scanned by the game)
-Mods\PlateUpModLoader\data\state.json       loader state
+Mods\PlateUpModLoader\data\state.json       loader state (state.json.bad: a corrupt one, set aside)
+Mods\PlateUpModLoader\data\loader.lock      held open by the game that manages the mods
 Mods\PlateUpModLoader\data\cache\<id>-<version>.zip
 Mods\.<id>.modloader-new  Mods\.<id>.modloader-old   swap leftovers (dot = never loaded; `.new` / `.old` below)
 ```
 
 - **Install / update `X`:** extract the zip's `Mods/X/*` into `Mods\.X.new`. If `Mods\X` exists, rename it to `.X.old`. Rename `.X.new` to `X`, then delete `.X.old`. The installed folder's top-level `*.cfg` files are copied into `.X.new` first, so an update keeps the player's settings.
-- **Recovery at startup:** if `X` exists, delete any `.X.new`/`.X.old`. If `X` is missing and `.X.old` exists, rename `.X.old` back to `X` and delete `.X.new`. If only `.X.new` exists, delete it. Dot-folders with any other suffix aren't ours and are left alone.
-- **Self-update** (`X = PlateUpModLoader`): replace only the top-level files, never the folder, because it holds `disabled\` and `data\`. Each file is written as `<name>.new` and then swapped in with `File.Replace`/`File.Move`. Leftover `*.new` files are deleted at startup.
+- **Recovery at startup** (only by the game that holds the lock, see Read-only mode): if `X` exists, delete any `.X.new`/`.X.old`. If `X` is missing and `.X.old` exists, rename `.X.old` back to `X` and delete `.X.new`. If only `.X.new` exists, delete it. Dot-folders with any other suffix aren't ours and are left alone.
+- **Self-update** (`X = PlateUpModLoader`): replace only the top-level files, never the folder, because it holds `disabled\` and `data\`. Each file is written as `<name>.new` and then swapped in with `File.Replace`/`File.Move`. Leftover `*.new` files are deleted at startup. When `Mods\PlateUpModLoader\PlateUpModLoader.dll` is missing (the player renamed the folder), the loader neither updates nor rolls back itself, and logs why: it would create a second copy.
 - **Versions on disk** are read from `<folder>\<id>.dll` with `AssemblyName.GetAssemblyName(...).Version`, formatted as `major.minor.build`. The csprojs already set it from `version.txt`. An unreadable DLL counts as `0.0.0`.
 - **Adoption is implicit:** a `Mods\<id>` whose id is in the manifest is managed, wherever it came from.
 - **Cache:** keep the current and previous zip of each id, and delete older ones. Downloads go to `<file>.part`, are checked for size and sha256, then renamed. A mismatch deletes the file and records the error.
@@ -84,15 +85,17 @@ Mods\.<id>.modloader-new  Mods\.<id>.modloader-old   swap leftovers (dot = never
 ### Loader behaviour
 
 - `state.json`: `manifestEtag`, `manifestJson` (the last good manifest, so offers still show offline), `dismissed` (id → version), `held` (id → version), `lastCheckUtc`, `lastError`.
+- **Read-only mode:** the first running game opens `loader.lock` with no sharing and keeps it until it exits. When another game holds the lock, or `state.json` can't be read, the loader neither checks nor changes nor saves anything: the rows have no actions, and the footer gives the reason in red. Every check (hourly or Check now) first tries again, and on success reads the state anew. A corrupt `state.json` isn't a reason: it is moved to `state.json.bad`, and the state starts fresh.
 - **Check:** at the first frame the loader host exists, then every hour. It is skipped while a day is in progress and while another check is running. `GET` the manifest URL with `If-None-Match`; a 304 reuses `manifestJson`. Every request has a 30 s timeout. Failures are logged, stored in `lastError`, shown in the window footer, and retried at the next hourly check. There's no badge for them.
 - **Auto-update:** for each manifest entry that is **enabled** on disk, has a manifest version greater than the disk version, is not held at exactly that version, and has `minLoader` ≤ the loader's version (not checked for the loader itself, which could then never update): download (or reuse from the cache) and install.
 - **Offer:** a manifest entry that is neither enabled nor disabled on disk, has `minLoader` ≤ the loader's version, and isn't dismissed at a version ≥ the entry's.
 - **Commands** (from the window):
   - Install (offered) = download + install.
+  - Update (enabled, held at the manifest's version, and that is newer than the disk's; also for the loader) = download + install, and clear `held[id]`. It isn't counted in the window's title.
   - Dismiss (offered) = `dismissed[id] = version`.
   - Disable = move to `disabled\`.
   - Enable = move back, then run auto-update.
-  - Remove = delete the folder (enabled or disabled) and the cached zips, and set `dismissed[id] = manifest version`. Not available for the loader.
+  - Remove = delete the folder (enabled or disabled) and the cached zips, and set `dismissed[id] = manifest version`. Not available for the loader. It takes two presses: the first turns the button into "Really remove?", and moving to another button or closing the window turns it back.
   - Roll back (a previous zip is cached) = install it, and set `held[id] = current manifest version`.
   - `held` is cleared once the manifest has a higher version.
 - **Restart pending:** the enabled set and versions on disk differ from the snapshot taken in `PostActivate`, which is what the game loaded.
@@ -105,7 +108,7 @@ Mods\.<id>.modloader-new  Mods\.<id>.modloader-old   swap leftovers (dot = never
 
 - **Pause menu:** a `ModsMainMenu : MainMenu` adds a button labelled with the badge, then calls `base.Setup`. Each frame the host finds `PlayerPauseView`s whose `Menus[typeof(MainMenu)]` isn't ours, swaps ours in by reflection (keeping the original's event handlers), and shows the menu again through `SetMenu`. Pressing the button closes the pause menu and opens the window for that player. If the swap visibly flickers in game, switch to bundling Harmony and postfixing `MainMenu.Setup`.
 - **Window:** IMGUI, centred and readable from the couch (Blue Shop sizing). There's one row per manifest mod plus one per not-managed folder (the loader's own row shows only when it has something to say, since the title has its version), each showing the name, description, versions (`0.1.0 → 0.2.0` when an update is staged), status and the available actions. The footer shows the last check time, the last error, and **Check now**.
-- **Input:** when opened from the pause menu, the window locks that player (`PlayerLockState.NonPause`) and consumes their input, as Blue Shop's picker does. Up and down pick a row (or Close and Check now), left and right pick an action, confirm runs it, and back closes. The mouse always works. **F7** toggles the window in mouse mode, with no player lock. The cursor is made visible while the window is open.
+- **Input:** when opened from the pause menu, the window locks that player (`PlayerLockState.NonPause`) and consumes their input, as Blue Shop's picker does. Up and down pick a row (or Close and Check now), left and right pick an action, confirm runs it, and back closes. The window also closes when the player leaves or their controller is unplugged. Holding up or down moves at most two rows per frame. The mouse always works. **F7** toggles the window in mouse mode, with no player lock. The cursor is made visible while the window is open.
 
 ## Left to the builder
 
