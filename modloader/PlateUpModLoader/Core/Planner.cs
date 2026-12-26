@@ -11,9 +11,10 @@ namespace PlateUpModLoader.Core
 
         private static bool IsLoader(string id) => string.Equals(id, ModsFolder.LoaderId, StringComparison.OrdinalIgnoreCase);
 
-        private static string DiskVersion(DiskSnapshot disk, string id, string loaderVersion)
+        /// <summary>Null when the mod isn't enabled, and for a loader whose folder was renamed: an update would make a second copy.</summary>
+        private static string DiskVersion(DiskSnapshot disk, string id)
         {
-            if (IsLoader(id)) return disk.LoaderVersion ?? loaderVersion;
+            if (IsLoader(id)) return disk.LoaderVersion;
             return disk.Enabled.TryGetValue(id, out var v) ? v : null;
         }
 
@@ -29,7 +30,7 @@ namespace PlateUpModLoader.Core
             foreach (var e in m.Mods)
             {
                 if (busy != null && busy.Contains(e.Id)) continue;
-                var onDisk = DiskVersion(disk, e.Id, loaderVersion);
+                var onDisk = DiskVersion(disk, e.Id);
                 if (onDisk == null) continue;
                 if (ModVersion.Compare(e.Version, onDisk) <= 0) continue;
                 if (IsHeld(s, e)) continue;
@@ -101,12 +102,12 @@ namespace PlateUpModLoader.Core
             bool OffersUpdate(ManifestEntry e) =>
                 e != null && IsHeld(s, e)
                 && (IsLoader(e.Id) || ModVersion.Compare(e.MinLoader, loaderVersion) <= 0)
-                && DiskVersion(now, e.Id, loaderVersion) is string onDisk && ModVersion.Compare(e.Version, onDisk) > 0;
+                && DiskVersion(now, e.Id) is string onDisk && ModVersion.Compare(e.Version, onDisk) > 0;
 
             var loaderEntry = m?.Find(ModsFolder.LoaderId);
             var loaderRow = Make(ModsFolder.LoaderId, loaderEntry?.Name ?? LoaderName, loaderEntry?.Description, loaderVersion, loaderEntry, now.LoaderVersion != null && now.LoaderVersion != loaderVersion ? ModStatus.RestartToApply : ModStatus.Enabled);
             if (OffersUpdate(loaderEntry)) loaderRow.Commands.Add(ModCommand.Update);
-            if (HasOlderCached(ModsFolder.LoaderId, loaderVersion)) loaderRow.Commands.Add(ModCommand.RollBack);
+            if (now.LoaderVersion != null && HasOlderCached(ModsFolder.LoaderId, loaderVersion)) loaderRow.Commands.Add(ModCommand.RollBack);
             rows.Add(loaderRow);
 
             var mods = new List<ModRow>();

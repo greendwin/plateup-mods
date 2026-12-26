@@ -49,8 +49,20 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
-        public void AutoUpdates_LoaderIgnoresItsOwnMinLoader() => // or it could never reach the version it needs
-            Assert.Equal(new[] { L }, Ids(Planner.AutoUpdates(M((L, "0.2.0", "0.2.0")), new LoaderState(), Disk(), "0.1.0", None)));
+        public void AutoUpdates_LoaderIgnoresItsOwnMinLoader() // or it could never reach the version it needs
+        {
+            var disk = Disk(); disk.LoaderVersion = "0.1.0";
+            Assert.Equal(new[] { L }, Ids(Planner.AutoUpdates(M((L, "0.2.0", "0.2.0")), new LoaderState(), disk, "0.1.0", None)));
+        }
+
+        [Fact]
+        public void AutoUpdates_SkipsLoaderMissingFromItsFolder() // it would become a second copy next to the renamed folder
+        {
+            var m = M((L, "0.2.0", null));
+            Assert.Empty(Planner.AutoUpdates(m, new LoaderState(), Disk(), "0.1.0", None));
+            var row = Planner.Rows(m, Held(L, "0.2.0"), Disk(), Disk(), None, id => new List<string> { "0.0.1" }, "0.1.0", None, NoErrors).Single(r => r.Id == L);
+            Assert.Empty(row.Commands);
+        }
 
         [Fact]
         public void AutoUpdates_RespectsMinLoader() =>
@@ -60,7 +72,8 @@ namespace PlateUpModLoader.Tests
         public void AutoUpdates_LoaderLast()
         {
             var m = M((L, "0.2.0", null), ("A", "0.2.0", null));
-            Assert.Equal(new[] { "A", L }, Ids(Planner.AutoUpdates(m, new LoaderState(), Disk(D(("A", "0.1.0"))), "0.1.0", None)));
+            var disk = Disk(D(("A", "0.1.0"))); disk.LoaderVersion = "0.1.0";
+            Assert.Equal(new[] { "A", L }, Ids(Planner.AutoUpdates(m, new LoaderState(), disk, "0.1.0", None)));
         }
 
         [Fact]
@@ -133,6 +146,7 @@ namespace PlateUpModLoader.Tests
             var s = new LoaderState(); s.Dismissed["Dism"] = "0.1.0";
             var start = Disk(D(("Ena", "0.1.0"), ("Restart", "0.1.0"), ("DisSince", "0.1.0"), ("Fail", "0.1.0")), D(("Dis", "0.1.0")));
             var now = Disk(D(("Ena", "0.1.0"), ("Restart", "0.2.0"), ("Fail", "0.1.0")), D(("Dis", "0.1.0"), ("DisSince", "0.1.0")));
+            start.LoaderVersion = now.LoaderVersion = "0.1.0";
             Func<string, List<string>> cache = id => id == "Ena" ? new List<string> { "0.0.9" } : id == L ? new List<string> { "0.0.1" } : new List<string>();
 
             var rows = Planner.Rows(m, s, start, now, Set("Fail"), cache, "0.1.0", None, NoErrors);

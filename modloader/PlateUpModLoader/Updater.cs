@@ -121,6 +121,8 @@ namespace PlateUpModLoader
             _manifestUrl = LoaderConfig.Parse(config).ManifestUrl;
             if (_manifestUrl != LoaderConfig.DefaultManifestUrl) Mod.Log("Manifest: " + _manifestUrl);
             yield return Open();
+            if (_disk.LoaderVersion == null)
+                Mod.Log($"The loader isn't in Mods\\{ModsFolder.LoaderId}, so it won't update itself. Rename its folder back to fix that");
             _loaded = true;
         }
 
