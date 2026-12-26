@@ -71,10 +71,11 @@ namespace PlateUpModLoader
             if (row == null || _busy.Contains(id) || !row.Commands.Contains(cmd)) return;
             var entry = _manifest?.Find(id);
             // A check may have just dropped the mod from the manifest.
-            if (entry == null && (cmd == ModCommand.Install || cmd == ModCommand.Dismiss || cmd == ModCommand.Remove)) return;
+            if (entry == null && (cmd == ModCommand.Install || cmd == ModCommand.Update || cmd == ModCommand.Dismiss || cmd == ModCommand.Remove)) return;
             switch (cmd)
             {
                 case ModCommand.Install:
+                case ModCommand.Update:
                     Start(Install(entry));
                     break;
                 case ModCommand.Dismiss:
@@ -213,7 +214,11 @@ namespace PlateUpModLoader
                 });
                 while (!job.Finished) yield return null;
                 if (job.Error != null) Fail(e.Id, $"Install of {e.Id} {e.Version} failed: {job.Error.Message}");
-                else Mod.Log($"Installed {e.Id} {e.Version}");
+                else
+                {
+                    Mod.Log($"Installed {e.Id} {e.Version}");
+                    if (_state.Held.Remove(e.Id)) SaveState();
+                }
                 yield return Refresh();
             }
             finally { ClearBusy(e.Id); }

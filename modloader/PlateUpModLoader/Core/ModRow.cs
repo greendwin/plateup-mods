@@ -4,7 +4,7 @@ namespace PlateUpModLoader.Core
 {
     public enum ModStatus { Enabled, RestartToApply, Disabled, New, NotInstalled, Failed, NotManaged }
 
-    public enum ModCommand { Install, Dismiss, Disable, Enable, Remove, RollBack }
+    public enum ModCommand { Install, Update, Dismiss, Disable, Enable, Remove, RollBack }
 
     /// <summary>One line of the mod window.</summary>
     public sealed class ModRow

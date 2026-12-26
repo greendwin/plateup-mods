@@ -17,6 +17,10 @@ namespace PlateUpModLoader.Core
             return disk.Enabled.TryGetValue(id, out var v) ? v : null;
         }
 
+        /// <summary>The player rolled back from exactly this version.</summary>
+        private static bool IsHeld(LoaderState s, ManifestEntry e) =>
+            s.Held.TryGetValue(e.Id, out var held) && ModVersion.Compare(held, e.Version) == 0;
+
         public static List<ManifestEntry> AutoUpdates(Manifest m, LoaderState s, DiskSnapshot disk, string loaderVersion, ISet<string> busy)
         {
             var result = new List<ManifestEntry>();
@@ -28,7 +32,7 @@ namespace PlateUpModLoader.Core
                 var onDisk = DiskVersion(disk, e.Id, loaderVersion);
                 if (onDisk == null) continue;
                 if (ModVersion.Compare(e.Version, onDisk) <= 0) continue;
-                if (s.Held.TryGetValue(e.Id, out var held) && ModVersion.Compare(held, e.Version) == 0) continue;
+                if (IsHeld(s, e)) continue;
                 if (!IsLoader(e.Id) && ModVersion.Compare(e.MinLoader, loaderVersion) > 0) continue;
                 if (IsLoader(e.Id)) loader = e; else result.Add(e);
             }
@@ -93,8 +97,15 @@ namespace PlateUpModLoader.Core
             bool HasOlderCached(string id, string installed) =>
                 cachedVersions != null && (cachedVersions(id) ?? new List<string>()).Any(v => ModVersion.Compare(v, installed) < 0);
 
+            // What the automatic update skips only because of the hold, the player may install.
+            bool OffersUpdate(ManifestEntry e) =>
+                e != null && IsHeld(s, e)
+                && (IsLoader(e.Id) || ModVersion.Compare(e.MinLoader, loaderVersion) <= 0)
+                && DiskVersion(now, e.Id, loaderVersion) is string onDisk && ModVersion.Compare(e.Version, onDisk) > 0;
+
             var loaderEntry = m?.Find(ModsFolder.LoaderId);
             var loaderRow = Make(ModsFolder.LoaderId, loaderEntry?.Name ?? LoaderName, loaderEntry?.Description, loaderVersion, loaderEntry, now.LoaderVersion != null && now.LoaderVersion != loaderVersion ? ModStatus.RestartToApply : ModStatus.Enabled);
+            if (OffersUpdate(loaderEntry)) loaderRow.Commands.Add(ModCommand.Update);
             if (HasOlderCached(ModsFolder.LoaderId, loaderVersion)) loaderRow.Commands.Add(ModCommand.RollBack);
             rows.Add(loaderRow);
 
@@ -143,6 +154,7 @@ namespace PlateUpModLoader.Core
                 if (!loadedAtStart.Enabled.TryGetValue(id, out var startVer) || startVer != ver) status = ModStatus.RestartToApply;
                 else if (failedAtLoad != null && failedAtLoad.Contains(id)) status = ModStatus.Failed;
                 var row = Make(id, e.Name ?? id, e.Description, ver, e, status);
+                if (OffersUpdate(e)) row.Commands.Add(ModCommand.Update);
                 row.Commands.Add(ModCommand.Disable);
                 row.Commands.Add(ModCommand.Remove);
                 if (HasOlderCached(id, ver)) row.Commands.Add(ModCommand.RollBack);

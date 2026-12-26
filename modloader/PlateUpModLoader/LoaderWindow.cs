@@ -299,7 +299,7 @@ namespace PlateUpModLoader
                 {
                     var command = row.Commands[c];
                     var rect = new Rect(buttonsX + c * (_buttonWidth + gap), controlY, _buttonWidth, controlHeight);
-                    var color = command == ModCommand.Install || command == ModCommand.Enable ? PrimaryButtonColor : ButtonColor;
+                    var color = command == ModCommand.Install || command == ModCommand.Update || command == ModCommand.Enable ? PrimaryButtonColor : ButtonColor;
                     if (Button(rect, Text(command), color, !row.Busy, selected && c == _action))
                         click = () => _updater.Run(row.Id, command);
                 }

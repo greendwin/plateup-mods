@@ -249,6 +249,38 @@ namespace PlateUpModLoader.Tests
             Assert.Single(rows);
         }
 
+        private static LoaderState Held(string id, string version)
+        {
+            var s = new LoaderState(); s.Held[id] = version;
+            return s;
+        }
+
+        [Fact]
+        public void Rows_HeldRowOffersUpdate()
+        {
+            var m = M(("A", "0.2.0", null));
+            var now = Disk(D(("A", "0.1.0")));
+            Assert.Equal(new[] { ModCommand.Update, ModCommand.Disable, ModCommand.Remove }, One(m, Held("A", "0.2.0"), now, now, "A").Commands);
+            Assert.Empty(Planner.AutoUpdates(m, Held("A", "0.2.0"), now, "0.1.0", None));
+        }
+
+        [Fact]
+        public void Rows_NoUpdateWhenNotHeldOrDisabledOrUnmetMinLoader()
+        {
+            var now = Disk(D(("A", "0.1.0")));
+            var disabled = Disk(disabled: D(("A", "0.1.0")));
+            Assert.DoesNotContain(ModCommand.Update, One(M(("A", "0.2.0", null)), new LoaderState(), now, now, "A").Commands);
+            Assert.DoesNotContain(ModCommand.Update, One(M(("A", "0.2.0", null)), Held("A", "0.2.0"), disabled, disabled, "A").Commands);
+            Assert.DoesNotContain(ModCommand.Update, One(M(("A", "0.2.0", "0.5.0")), Held("A", "0.2.0"), now, now, "A").Commands);
+        }
+
+        [Fact]
+        public void Rows_HeldLoaderOffersUpdate()
+        {
+            var now = Disk(); now.LoaderVersion = "0.1.0";
+            Assert.Equal(new[] { ModCommand.Update }, One(M((L, "0.2.0", "0.2.0")), Held(L, "0.2.0"), now, now, L).Commands);
+        }
+
         [Fact]
         public void HeldAndDismissed_AreIndependent()
         {
