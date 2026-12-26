@@ -78,10 +78,11 @@ sha256() { sha256sum < "$1" | cut -d' ' -f1; }
 # Stops when a mod DLL uses an API the game does not have (see tools/refcheck).
 check_refs() {
   local game_dir
-  game_dir=$(sed -n 's/^GAME_DIR[[:space:]]*[:?]*=[[:space:]]*//p' "$1/local.mk" 2> /dev/null | tr -d '' | tail -n 1)
+  game_dir=$(sed -n 's/^GAME_DIR[[:space:]]*[:?]*=[[:space:]]*//p' "$1/local.mk" 2> /dev/null | tr -d '\r' | tail -n 1)
   game_dir=${game_dir:-${GAME_DIR:-}}
   [ -n "$game_dir" ] || die "GAME_DIR is not set in $1/local.mk"
-  dotnet run --project tools/refcheck -- "$game_dir/PlateUp_Data/Managed" "$2"     || die "$2 uses APIs that the game does not have"
+  dotnet run --project tools/refcheck -- "$game_dir/PlateUp_Data/Managed" "$2" \
+    || die "$2 uses APIs that the game does not have"
 }
 
 # Writes the manifest of the latest full release to $1; leaves it empty when there is no release yet.
@@ -173,8 +174,7 @@ publish() {
   echo "Tag:    $tag (${flags[0]#--})"
   echo "Commit: $(git log -1 --format='%h %s')"
   echo "Upload:"
-  printf '  %s
-' "${files[@]}"
+  printf '  %s\n' "${files[@]}"
   echo "Notes:"
   sed 's/^/  /' dist/release/notes.md
   answer=
@@ -183,7 +183,8 @@ publish() {
     y | Y) ;;
     *) die "not published" ;;
   esac
-  gh release create "$tag" --repo "$REPO" --target "$(git rev-parse HEAD)" --title "$tag"     --notes-file dist/release/notes.md "${flags[@]}" "${files[@]}"
+  gh release create "$tag" --repo "$REPO" --target "$(git rev-parse HEAD)" --title "$tag" \
+    --notes-file dist/release/notes.md "${flags[@]}" "${files[@]}"
 }
 
 case ${1:-} in
