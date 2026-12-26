@@ -6,6 +6,9 @@ namespace PlateUpModLoader.Core
     /// </summary>
     public class KeyRepeat
     {
+        // A slow frame must not jump the list by a page: the steps it missed are dropped.
+        private const int MaxSteps = 2;
+
         private readonly float _delay;
         private readonly float _interval;
         private bool _down;
@@ -33,11 +36,13 @@ namespace PlateUpModLoader.Core
             }
             _wait -= deltaTime;
             int steps = 0;
-            while (_wait <= 0f)
+            while (_wait <= 0f && steps < MaxSteps)
             {
                 steps++;
                 _wait += _interval;
             }
+            if (_wait <= 0f)
+                _wait = _interval;
             return steps;
         }
     }

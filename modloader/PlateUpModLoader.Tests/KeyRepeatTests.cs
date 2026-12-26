@@ -32,11 +32,13 @@ public class KeyRepeatTests
     }
 
     [Fact]
-    public void LongFrame_RepeatsSeveralTimes()
+    public void LongFrame_MovesAtMostTwoSteps()
     {
         var r = new KeyRepeat(0.5f, 0.1f);
         r.Update(true, 0f);
-        Assert.Equal(3, r.Update(true, 0.75f)); // repeats at 0.5, 0.6, 0.7
+        Assert.Equal(2, r.Update(true, 5f));
+        Assert.Equal(0, r.Update(true, 0.05f)); // the rest of the hitch is forgotten
+        Assert.Equal(1, r.Update(true, 0.06f));
     }
 
     [Fact]

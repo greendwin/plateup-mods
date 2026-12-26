@@ -70,6 +70,8 @@ namespace PlateUpModLoader
             var row = Rows.FirstOrDefault(r => r.Id == id);
             if (row == null || _busy.Contains(id) || !row.Commands.Contains(cmd)) return;
             var entry = _manifest?.Find(id);
+            // A check may have just dropped the mod from the manifest.
+            if (entry == null && (cmd == ModCommand.Install || cmd == ModCommand.Dismiss || cmd == ModCommand.Remove)) return;
             switch (cmd)
             {
                 case ModCommand.Install:

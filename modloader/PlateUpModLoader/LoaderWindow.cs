@@ -103,14 +103,21 @@ namespace PlateUpModLoader
         private void LateUpdate()
         {
             if (!_open) return;
-            // The player left (e.g. a platform sign-out): nobody could press Back.
-            if (_hasPlayer && !(InputSourceIdentifier.DefaultInputSource?.GetCurrentInputData(_playerId, out _) ?? false))
+            // The player signed out or their controller is unplugged: nobody could press Back.
+            if (_hasPlayer && !PlayerPresent())
             {
                 Hide();
                 return;
             }
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
+        }
+
+        private bool PlayerPresent()
+        {
+            var source = InputSourceIdentifier.DefaultInputSource;
+            // IsPlayerDisconnected is false for a player it doesn't know, so both checks are needed.
+            return source != null && source.GetCurrentInputData(_playerId, out _) && !source.IsPlayerDisconnected(_playerId);
         }
 
         // ---- controller -----------------------------------------------------------------
