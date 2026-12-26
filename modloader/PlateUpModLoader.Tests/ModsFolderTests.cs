@@ -25,6 +25,7 @@ namespace PlateUpModLoader.Tests
 
         public void Dispose()
         {
+            _f.Unlock();
             try { Directory.Delete(_root, true); } catch { }
         }
 
@@ -366,6 +367,63 @@ namespace PlateUpModLoader.Tests
         public void Remove_LoaderThrows()
         {
             Assert.Throws<InvalidOperationException>(() => _f.Remove("PlateUpModLoader"));
+        }
+
+        [Fact]
+        public void TryLock_SecondFolderIsRefusedUntilTheFirstLetsGo()
+        {
+            var second = new ModsFolder(_mods);
+            Assert.Null(_f.TryLock());
+            Assert.Null(_f.TryLock()); // the host object may be recreated in the same game
+            Assert.Equal("Another PlateUp! is running and manages the mods", second.TryLock());
+            _f.Unlock();
+            Assert.Null(second.TryLock());
+            second.Unlock();
+        }
+
+        [Fact]
+        public void LoadState_MissingIsFresh()
+        {
+            Assert.Empty(_f.LoadState(out var setAside).Held);
+            Assert.False(setAside);
+        }
+
+        [Fact]
+        public void LoadState_ReadsWhatWasWritten()
+        {
+            var s = new LoaderState(); s.Held["A"] = "0.2.0";
+            _f.WriteState(s.ToJson());
+            Assert.Equal("0.2.0", _f.LoadState(out var setAside).Held["A"]);
+            Assert.False(setAside);
+        }
+
+        [Fact]
+        public void LoadState_CorruptIsSetAside()
+        {
+            _f.WriteState("{");
+            File.WriteAllText(_f.StatePath + ".bad", "older");
+            Assert.Empty(_f.LoadState(out var setAside).Held);
+            Assert.True(setAside);
+            Assert.Equal("{", File.ReadAllText(_f.StatePath + ".bad"));
+            Assert.False(File.Exists(_f.StatePath));
+        }
+
+        [Fact]
+        public void LoadState_CorruptThatCannotBeSetAside_Throws()
+        {
+            _f.WriteState("{");
+            Directory.CreateDirectory(_f.StatePath + ".bad"); // nothing can be moved over a folder
+            Assert.ThrowsAny<Exception>(() => _f.LoadState(out _));
+            Assert.Equal("{", File.ReadAllText(_f.StatePath));
+        }
+
+        [Fact]
+        public void LoadState_LockedFileThrows()
+        {
+            _f.WriteState("{}");
+            using (new FileStream(_f.StatePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Throws<IOException>(() => _f.LoadState(out _));
+            Assert.Equal("{}", File.ReadAllText(_f.StatePath));
         }
 
         [Fact]

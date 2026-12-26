@@ -290,10 +290,68 @@ namespace PlateUpModLoader.Core
             return log;
         }
 
+        // ---- lock -----------------------------------------------------------------------
+
+        private FileStream _lock;
+
+        /// <summary>
+        /// Two running games share these files, so only the one that holds the lock may change them. The
+        /// lock is kept until the game exits; the system frees it even after a crash.
+        /// </summary>
+        /// <returns>Null when this game holds the lock (also when it already did), else the reason for the player.</returns>
+        public string TryLock()
+        {
+            if (_lock != null) return null;
+            var path = Path.Combine(DataDir, "loader.lock");
+            try
+            {
+                Directory.CreateDirectory(DataDir);
+                _lock = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                return null;
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                return "Another PlateUp! is running and manages the mods";
+            }
+            catch (Exception e)
+            {
+                return "The Mods folder can't be changed: " + e.Message;
+            }
+        }
+
+        /// <summary>For the tests; a game keeps the lock until it exits.</summary>
+        public void Unlock()
+        {
+            _lock?.Dispose();
+            _lock = null;
+        }
+
         // ---- state ----------------------------------------------------------------------
 
+        /// <summary>
+        /// Reads the state. A corrupt file is moved to state.json.bad, and the state starts fresh. Throws when
+        /// the file can't be read or moved: saving then would lose what the player chose.
+        /// </summary>
+        public LoaderState LoadState(out bool setAside)
+        {
+            setAside = false;
+            if (LoaderState.TryParse(ReadState(), out var state)) return state;
+            var bad = StatePath + ".bad";
+            DeleteFile(bad);
+            File.Move(StatePath, bad);
+            setAside = true;
+            return state;
+        }
+
         /// <summary>The text of state.json, or null when there is none.</summary>
-        public string ReadState() => File.Exists(StatePath) ? File.ReadAllText(StatePath) : null;
+        public string ReadState()
+        {
+            if (!File.Exists(StatePath)) return null;
+            // Shared for deleting: a second game may read while the first one replaces the file.
+            using (var fs = new FileStream(StatePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(fs))
+                return reader.ReadToEnd();
+        }
 
         /// <summary>Replaces state.json in one step, so a crash can't leave half a file.</summary>
         public void WriteState(string json)

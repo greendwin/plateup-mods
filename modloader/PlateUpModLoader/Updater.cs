@@ -46,6 +46,11 @@ namespace PlateUpModLoader
         public string Pending { get; private set; }
         public DateTime? LastCheckUtc => _state.LastCheckUtc;
         public string LastError => _state.LastError;
+        /// <summary>
+        /// Why nothing may be changed (another game manages the mods, or the saved state can't be read), or
+        /// null. Every check tries again; once null, it stays null.
+        /// </summary>
+        public string ReadOnlyReason { get; private set; }
         public bool IsChecking { get; private set; }
         public static bool DayInProgress => GameInfo.CurrentScene == SceneType.Kitchen && !GameInfo.IsPreparationTime;
 
@@ -68,7 +73,7 @@ namespace PlateUpModLoader
         public void Run(string id, ModCommand cmd)
         {
             var row = Rows.FirstOrDefault(r => r.Id == id);
-            if (row == null || _busy.Contains(id) || !row.Commands.Contains(cmd)) return;
+            if (ReadOnlyReason != null || row == null || _busy.Contains(id) || !row.Commands.Contains(cmd)) return;
             var entry = _manifest?.Find(id);
             // A check may have just dropped the mod from the manifest.
             if (entry == null && (cmd == ModCommand.Install || cmd == ModCommand.Update || cmd == ModCommand.Dismiss || cmd == ModCommand.Remove)) return;
@@ -106,26 +111,57 @@ namespace PlateUpModLoader
 
         private IEnumerator Load()
         {
-            string config = null, state = null;
+            string config = null;
             var job = Do(() =>
             {
                 if (File.Exists(_folder.ConfigPath)) config = File.ReadAllText(_folder.ConfigPath);
-                state = _folder.ReadState();
             });
             while (!job.Finished) yield return null;
-            if (job.Error != null) Mod.Log("Could not read the config or state: " + job.Error.Message);
+            if (job.Error != null) Mod.Log("Could not read the config: " + job.Error.Message);
             _manifestUrl = LoaderConfig.Parse(config).ManifestUrl;
             if (_manifestUrl != LoaderConfig.DefaultManifestUrl) Mod.Log("Manifest: " + _manifestUrl);
-            _state = LoaderState.Parse(state);
-            _manifest = _state.CachedManifest();
-            yield return Refresh();
+            yield return Open();
             _loaded = true;
+        }
+
+        /// <summary>Takes the lock and reads the state, or sets ReadOnlyReason. Then shows what is on disk.</summary>
+        private IEnumerator Open()
+        {
+            string reason = null;
+            LoaderState state = null;
+            var setAside = false;
+            var job = Do(() =>
+            {
+                reason = _folder.TryLock();
+                if (reason == null)
+                {
+                    Mod.Recover();
+                    state = _folder.LoadState(out setAside);
+                }
+                else LoaderState.TryParse(_folder.ReadState(), out state); // just to show the list; the file is the other game's
+            });
+            while (!job.Finished) yield return null;
+            if (job.Error != null && reason == null) reason = "The saved state can't be read: " + job.Error.Message;
+            if (setAside) Mod.Log("The saved state was corrupt: kept as state.json.bad, starting afresh");
+            if (reason != ReadOnlyReason) Mod.Log(reason == null ? "The mods can be managed now" : "Read-only: " + reason);
+            ReadOnlyReason = reason;
+            if (state != null)
+            {
+                _state = state;
+                _manifest = _state.CachedManifest();
+            }
+            yield return Refresh();
         }
 
         private IEnumerator Check()
         {
             try
             {
+                if (ReadOnlyReason != null)
+                {
+                    yield return Open();
+                    if (ReadOnlyReason != null) yield break;
+                }
                 yield return FetchManifest();
                 _state.LastCheckUtc = DateTime.UtcNow;
                 Planner.ClearStaleHolds(_manifest, _state);
@@ -324,6 +360,7 @@ namespace PlateUpModLoader
 
         private void SaveState()
         {
+            if (ReadOnlyReason != null) return;
             var json = _state.ToJson();
             Worker.Enqueue(() => _folder.WriteState(json), e => { if (e != null) Mod.Log("Could not save the state: " + e.Message); });
         }
@@ -350,8 +387,8 @@ namespace PlateUpModLoader
         private void Rebuild()
         {
             Rows = Planner.Rows(_manifest, _state, Mod.LoadedAtStart, _disk, Mod.FailedAtLoad,
-                id => _cached.TryGetValue(id, out var versions) ? versions : null, Mod.Version, _busy, _errors);
-            int offers = Planner.Offers(_manifest, _state, _disk, Mod.Version).Count;
+                id => _cached.TryGetValue(id, out var versions) ? versions : null, Mod.Version, _busy, _errors, ReadOnlyReason != null);
+            int offers = ReadOnlyReason != null ? 0 : Planner.Offers(_manifest, _state, _disk, Mod.Version).Count;
             bool restart = Planner.RestartPending(Mod.LoadedAtStart, _disk);
             Pending = Badge.Pending(offers, restart);
         }

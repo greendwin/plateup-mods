@@ -28,13 +28,35 @@ namespace PlateUpModLoader
             {
                 Folder = new ModsFolder(FolderModSource.ModsFolder);
                 LoadedAtStart = Folder.Scan();
-                foreach (var line in Folder.Recover())
-                    Log(line);
+                var refused = Folder.TryLock();
+                if (refused == null) Recover();
+                else Log(refused);
                 Log($"{Name} {Version} loaded, {LoadedAtStart.Enabled.Count + LoadedAtStart.Disabled.Count} managed folders");
             }
             catch (Exception e)
             {
                 Log($"Startup failed: {e}");
+            }
+        }
+
+        private static bool _recovered;
+
+        /// <summary>
+        /// Cleans up after a cut-off install, once. Only for the game that holds the lock: another game's
+        /// half-done install looks the same as a cut-off one. Never throws.
+        /// </summary>
+        internal static void Recover()
+        {
+            if (_recovered) return;
+            _recovered = true;
+            try
+            {
+                foreach (var line in Folder.Recover())
+                    Log(line);
+            }
+            catch (Exception e)
+            {
+                Log("Recovery failed: " + e.Message);
             }
         }
 

@@ -363,8 +363,9 @@ namespace PlateUpModLoader
             if (_rows.Count > _visible) checkedAt = $"{_top + 1}-{end} of {_rows.Count}     " + checkedAt;
             float checkedWidth = Width(_text, checkedAt);
             Label(new Rect(x, y, checkedWidth, controlHeight), checkedAt, _text, MutedColor);
-            if (_updater.LastError != null)
-                Label(new Rect(x + checkedWidth + gap * 2f, y, Mathf.Max(0f, w - checkedWidth - checkWidth - gap * 4f), controlHeight), _updater.LastError, _text, Red);
+            string problem = _updater.ReadOnlyReason ?? _updater.LastError;
+            if (problem != null)
+                Label(new Rect(x + checkedWidth + gap * 2f, y, Mathf.Max(0f, w - checkedWidth - checkWidth - gap * 4f), controlHeight), problem, _text, Red);
 
             click?.Invoke();
         }

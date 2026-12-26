@@ -196,6 +196,16 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
+        public void Rows_ReadOnlyHasNoCommands()
+        {
+            var m = M(("Ena", "0.1.0", null), ("Dis", "0.1.0", null), ("New", "0.1.0", null));
+            var now = Disk(D(("Ena", "0.1.0")), D(("Dis", "0.1.0")));
+            var rows = Planner.Rows(m, new LoaderState(), now, now, None, id => new List<string> { "0.0.1" }, "0.1.0", None, NoErrors, readOnly: true);
+            Assert.Equal(new[] { L, "Dis", "Ena", "New" }, rows.Select(r => r.Id).ToArray());
+            Assert.All(rows, r => Assert.Empty(r.Commands));
+        }
+
+        [Fact]
         public void Rows_NullManifest()
         {
             var now = Disk(D(("Foo", "1.0.0")), D(("Bar", "1.0.0")));

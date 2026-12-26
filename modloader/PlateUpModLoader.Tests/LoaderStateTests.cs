@@ -25,7 +25,7 @@ namespace PlateUpModLoader.Tests
             Assert.Contains("\"held\"", json);
             Assert.Contains("\"lastCheckUtc\"", json);
             Assert.Contains("\"lastError\"", json);
-            var r = LoaderState.Parse(json);
+            Assert.True(LoaderState.TryParse(json, out var r));
             Assert.Equal(s.ManifestEtag, r.ManifestEtag);
             Assert.Equal(s.ManifestJson, r.ManifestJson);
             Assert.Equal("0.1.0", r.Dismissed["A"]);
@@ -35,16 +35,18 @@ namespace PlateUpModLoader.Tests
             Assert.Equal("boom", r.LastError);
         }
 
-        [Fact]
-        public void State_CorruptJsonIsFresh()
+        [Theory]
+        [InlineData("{", false)]
+        [InlineData("[]", false)]
+        [InlineData("", true)]
+        [InlineData(null, true)]
+        [InlineData("null", true)]
+        public void State_NothingUsableIsFresh_AndOnlyCorruptJsonFails(string json, bool ok)
         {
-            foreach (var bad in new[] { "{", "", null, "[]", "null" })
-            {
-                var s = LoaderState.Parse(bad);
-                Assert.Null(s.ManifestEtag);
-                Assert.Empty(s.Dismissed);
-                Assert.Empty(s.Held);
-            }
+            Assert.Equal(ok, LoaderState.TryParse(json, out var s));
+            Assert.Null(s.ManifestEtag);
+            Assert.Empty(s.Dismissed);
+            Assert.Empty(s.Held);
         }
 
         [Fact]

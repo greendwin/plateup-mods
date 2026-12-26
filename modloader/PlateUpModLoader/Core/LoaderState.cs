@@ -23,21 +23,23 @@ namespace PlateUpModLoader.Core
             Formatting = Formatting.Indented,
         };
 
-        /// <summary>Fresh state for null, empty or corrupt JSON.</summary>
-        public static LoaderState Parse(string json)
+        /// <summary>False only for corrupt JSON. The state is always usable: fresh when there is nothing to read.</summary>
+        public static bool TryParse(string json, out LoaderState state)
         {
-            if (string.IsNullOrWhiteSpace(json)) return new LoaderState();
+            state = new LoaderState();
+            if (string.IsNullOrWhiteSpace(json)) return true;
             try
             {
                 var s = JsonConvert.DeserializeObject<LoaderState>(json, Settings());
-                if (s == null) return new LoaderState();
+                if (s == null) return true;
                 if (s.Dismissed == null) s.Dismissed = new Dictionary<string, string>();
                 if (s.Held == null) s.Held = new Dictionary<string, string>();
-                return s;
+                state = s;
+                return true;
             }
             catch (Exception)
             {
-                return new LoaderState();
+                return false;
             }
         }
 

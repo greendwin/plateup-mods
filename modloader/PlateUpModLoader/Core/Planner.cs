@@ -76,7 +76,7 @@ namespace PlateUpModLoader.Core
 
         public static List<ModRow> Rows(Manifest m, LoaderState s, DiskSnapshot loadedAtStart, DiskSnapshot now,
             ISet<string> failedAtLoad, Func<string, List<string>> cachedVersions, string loaderVersion,
-            ISet<string> busy, IReadOnlyDictionary<string, string> errors)
+            ISet<string> busy, IReadOnlyDictionary<string, string> errors, bool readOnly = false)
         {
             var offers = new HashSet<string>(Offers(m, s, now, loaderVersion).Select(e => e.Id));
             var rows = new List<ModRow>();
@@ -145,6 +145,7 @@ namespace PlateUpModLoader.Core
                 unmanaged.Add(Make(id, id, null, now.Enabled.TryGetValue(id, out var v) ? v : now.Disabled[id], null, ModStatus.NotManaged));
             }
             rows.AddRange(unmanaged.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
+            if (readOnly) rows.ForEach(r => r.Commands.Clear());
             return rows;
 
             ModRow EnabledRow(ManifestEntry e, string ver)
