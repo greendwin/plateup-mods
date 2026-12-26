@@ -109,6 +109,8 @@ namespace PlateUpModLoader
 
         // ---- flows ----------------------------------------------------------------------
 
+        private static bool _toldRenamed; // the host may be recreated in the same game
+
         private IEnumerator Load()
         {
             string config = null;
@@ -121,8 +123,11 @@ namespace PlateUpModLoader
             _manifestUrl = LoaderConfig.Parse(config).ManifestUrl;
             if (_manifestUrl != LoaderConfig.DefaultManifestUrl) Mod.Log("Manifest: " + _manifestUrl);
             yield return Open();
-            if (_disk.LoaderVersion == null)
+            if (_disk.LoaderVersion == null && !_toldRenamed)
+            {
+                _toldRenamed = true;
                 Mod.Log($"The loader isn't in Mods\\{ModsFolder.LoaderId}, so it won't update itself. Rename its folder back to fix that");
+            }
             _loaded = true;
         }
 
@@ -130,11 +135,12 @@ namespace PlateUpModLoader
         private IEnumerator Open()
         {
             string reason = null;
+            Exception cause = null;
             LoaderState state = null;
             var setAside = false;
             var job = Do(() =>
             {
-                reason = _folder.TryLock();
+                reason = _folder.TryLock(out cause);
                 if (reason == null)
                 {
                     Mod.Recover();
@@ -143,9 +149,13 @@ namespace PlateUpModLoader
                 else LoaderState.TryParse(_folder.ReadState(), out state); // just to show the list; the file is the other game's
             });
             while (!job.Finished) yield return null;
-            if (job.Error != null && reason == null) reason = "The saved state can't be read: " + job.Error.Message;
+            if (job.Error != null && reason == null)
+            {
+                reason = job.Error.Message;
+                cause = job.Error.InnerException;
+            }
             if (setAside) Mod.Log("The saved state was corrupt: kept as state.json.bad, starting afresh");
-            if (reason != ReadOnlyReason) Mod.Log(reason == null ? "The mods can be managed now" : "Read-only: " + reason);
+            if (reason != ReadOnlyReason) Mod.Log(reason == null ? "The mods can be managed now" : "Read-only: " + reason + (cause == null ? "" : $" ({cause.Message})"));
             ReadOnlyReason = reason;
             if (state != null)
             {

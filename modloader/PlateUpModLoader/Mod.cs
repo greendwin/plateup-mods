@@ -28,9 +28,9 @@ namespace PlateUpModLoader
             {
                 Folder = new ModsFolder(FolderModSource.ModsFolder);
                 LoadedAtStart = Folder.Scan();
-                var refused = Folder.TryLock();
+                var refused = Folder.TryLock(out var cause);
                 if (refused == null) Recover();
-                else Log(refused);
+                else Log(cause == null ? refused : $"{refused} ({cause.Message})");
                 Log($"{Name} {Version} loaded, {LoadedAtStart.Enabled.Count + LoadedAtStart.Disabled.Count} managed folders");
             }
             catch (Exception e)

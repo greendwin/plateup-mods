@@ -65,6 +65,17 @@ namespace PlateUpModLoader.Tests
         }
 
         [Fact]
+        public void Rows_LoaderMissingFromItsFolder_SaysWhyItIsNotUpdated()
+        {
+            ModRow Row(string version, DiskSnapshot disk) => One(M((L, version, null)), new LoaderState(), disk, disk, L);
+            var renamed = Disk();
+            var normal = Disk(); normal.LoaderVersion = "0.1.0";
+            Assert.Equal("Can't update: the loader's folder must be named PlateUpModLoader", Row("0.2.0", renamed).Error);
+            Assert.Null(Row("0.1.0", renamed).Error); // nothing to update
+            Assert.Null(Row("0.2.0", normal).Error);
+        }
+
+        [Fact]
         public void AutoUpdates_RespectsMinLoader() =>
             Assert.Empty(Planner.AutoUpdates(M(("A", "0.2.0", "0.2.0")), new LoaderState(), Disk(D(("A", "0.1.0"))), "0.1.0", None));
 

@@ -298,9 +298,11 @@ namespace PlateUpModLoader.Core
         /// Two running games share these files, so only the one that holds the lock may change them. The
         /// lock is kept until the game exits; the system frees it even after a crash.
         /// </summary>
+        /// <param name="cause">What went wrong, for the log; null when another game simply holds the lock.</param>
         /// <returns>Null when this game holds the lock (also when it already did), else the reason for the player.</returns>
-        public string TryLock()
+        public string TryLock(out Exception cause)
         {
+            cause = null;
             if (_lock != null) return null;
             var path = Path.Combine(DataDir, "loader.lock");
             try
@@ -315,7 +317,8 @@ namespace PlateUpModLoader.Core
             }
             catch (Exception e)
             {
-                return "The Mods folder can't be changed: " + e.Message;
+                cause = e;
+                return "Can't write to the Mods folder; see Player.log";
             }
         }
 
@@ -330,15 +333,23 @@ namespace PlateUpModLoader.Core
 
         /// <summary>
         /// Reads the state. A corrupt file is moved to state.json.bad, and the state starts fresh. Throws when
-        /// the file can't be read or moved: saving then would lose what the player chose.
+        /// the file can't be read or moved: saving then would lose what the player chose. The message is for the
+        /// player, and the inner exception for the log.
         /// </summary>
         public LoaderState LoadState(out bool setAside)
         {
             setAside = false;
-            if (LoaderState.TryParse(ReadState(), out var state)) return state;
-            var bad = StatePath + ".bad";
-            DeleteFile(bad);
-            File.Move(StatePath, bad);
+            string json;
+            try { json = ReadState(); }
+            catch (Exception e) { throw new IOException("Can't read state.json; see Player.log", e); }
+            if (LoaderState.TryParse(json, out var state)) return state;
+            try
+            {
+                var bad = StatePath + ".bad";
+                DeleteFile(bad);
+                File.Move(StatePath, bad);
+            }
+            catch (Exception e) { throw new IOException("Can't set the corrupt state.json aside; see Player.log", e); }
             setAside = true;
             return state;
         }

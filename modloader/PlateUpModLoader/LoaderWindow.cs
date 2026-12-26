@@ -193,7 +193,7 @@ namespace PlateUpModLoader
         private void Press(string id, ModCommand command, bool mouse)
         {
             _armedByMouse = mouse;
-            if (_guard.Press(id, command)) _updater.Run(id, command);
+            if (_guard.Press(id, command, Time.unscaledTime)) _updater.Run(id, command);
         }
 
         /// <summary>False once the armed Remove is gone, or the controller has moved to another button. OnGUI does the same for the mouse.</summary>

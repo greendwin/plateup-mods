@@ -12,7 +12,7 @@ A **PlateUp** code mod that keeps the mods from [this repository](https://github
   | Install | Downloads and installs the mod |
   | Dismiss | Stops announcing a new mod until it has a newer version. It stays at the end of the list, so you can still install it |
   | Disable / Enable | Turns the mod off without deleting it, and back on. Disabled mods aren't updated until you enable them |
-  | Remove | Deletes the mod and its settings. Press it twice: the button first asks "Really remove?" |
+  | Remove | Deletes the mod and its settings. Press it twice: the button first asks "Really remove?", and a quick double-click doesn't count as an answer |
   | Roll back | Returns to the previous version, if the loader still has it. The mod then stays there until a version newer than the one you left comes out |
   | Update | Shown after a roll back: returns to the newer version, and automatic updates continue |
 
@@ -41,7 +41,7 @@ From the pause menu, use the keyboard or controller: up and down to pick a mod, 
 
 **Uninstall:** close the game and delete `<GameDir>\Mods\PlateUpModLoader\`. Enabled mods stay installed, without updates. Disabled mods are stored inside that folder and are deleted with it, so first enable the ones you want to keep.
 
-**Don't rename the loader's folder.** Outside `Mods\PlateUpModLoader` the loader still manages your mods, but it doesn't update itself.
+**Don't rename the loader's folder.** Outside `Mods\PlateUpModLoader` the loader still manages your mods, but it doesn't update itself. Its row says so when there is a newer version.
 
 ## Privacy and safety
 

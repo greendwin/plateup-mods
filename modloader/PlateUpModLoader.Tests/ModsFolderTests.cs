@@ -373,12 +373,21 @@ namespace PlateUpModLoader.Tests
         public void TryLock_SecondFolderIsRefusedUntilTheFirstLetsGo()
         {
             var second = new ModsFolder(_mods);
-            Assert.Null(_f.TryLock());
-            Assert.Null(_f.TryLock()); // the host object may be recreated in the same game
-            Assert.Equal("Another PlateUp! is running and manages the mods", second.TryLock());
+            Assert.Null(_f.TryLock(out _));
+            Assert.Null(_f.TryLock(out _)); // the host object may be recreated in the same game
+            Assert.Equal("Another PlateUp! is running and manages the mods", second.TryLock(out _));
             _f.Unlock();
-            Assert.Null(second.TryLock());
+            Assert.Null(second.TryLock(out _));
             second.Unlock();
+        }
+
+        [Fact]
+        public void TryLock_UnusableFolder_GivesAShortReasonAndTheCause()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_f.DataDir));
+            File.WriteAllText(_f.DataDir, "a file where the folder should be");
+            Assert.Equal("Can't write to the Mods folder; see Player.log", _f.TryLock(out var cause));
+            Assert.NotNull(cause);
         }
 
         [Fact]
@@ -413,7 +422,9 @@ namespace PlateUpModLoader.Tests
         {
             _f.WriteState("{");
             Directory.CreateDirectory(_f.StatePath + ".bad"); // nothing can be moved over a folder
-            Assert.ThrowsAny<Exception>(() => _f.LoadState(out _));
+            var e = Assert.Throws<IOException>(() => _f.LoadState(out _));
+            Assert.Equal("Can't set the corrupt state.json aside; see Player.log", e.Message);
+            Assert.NotNull(e.InnerException);
             Assert.Equal("{", File.ReadAllText(_f.StatePath));
         }
 
@@ -422,7 +433,11 @@ namespace PlateUpModLoader.Tests
         {
             _f.WriteState("{}");
             using (new FileStream(_f.StatePath, FileMode.Open, FileAccess.Read, FileShare.None))
-                Assert.Throws<IOException>(() => _f.LoadState(out _));
+            {
+                var e = Assert.Throws<IOException>(() => _f.LoadState(out _));
+                Assert.Equal("Can't read state.json; see Player.log", e.Message);
+                Assert.NotNull(e.InnerException);
+            }
             Assert.Equal("{}", File.ReadAllText(_f.StatePath));
         }
 

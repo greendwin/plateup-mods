@@ -108,6 +108,8 @@ namespace PlateUpModLoader.Core
             var loaderRow = Make(ModsFolder.LoaderId, loaderEntry?.Name ?? LoaderName, loaderEntry?.Description, loaderVersion, loaderEntry, now.LoaderVersion != null && now.LoaderVersion != loaderVersion ? ModStatus.RestartToApply : ModStatus.Enabled);
             if (OffersUpdate(loaderEntry)) loaderRow.Commands.Add(ModCommand.Update);
             if (now.LoaderVersion != null && HasOlderCached(ModsFolder.LoaderId, loaderVersion)) loaderRow.Commands.Add(ModCommand.RollBack);
+            if (now.LoaderVersion == null && loaderRow.AvailableVersion != null && loaderRow.Error == null)
+                loaderRow.Error = $"Can't update: the loader's folder must be named {ModsFolder.LoaderId}";
             rows.Add(loaderRow);
 
             var mods = new List<ModRow>();
