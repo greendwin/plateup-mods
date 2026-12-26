@@ -43,5 +43,20 @@ namespace PlateUpBlueShop
             Entries = null;
             CloseRequested = false;
         }
+
+        /// <summary>
+        /// Forgets everything when the ECS world is destroyed: Card means nothing in the next world. An
+        /// active menu closes on its next Update, because IsOpen is false.
+        /// </summary>
+        public static void Reset()
+        {
+            IsOpen = false;
+            PlayerId = 0;
+            Card = Entity.Null;
+            CurrentAppliance = 0;
+            Entries = null;
+            Picked = null;
+            CloseRequested = false;
+        }
     }
 }

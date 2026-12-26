@@ -29,28 +29,29 @@ namespace PlateUpBlueShop
         protected override void OnUpdate()
         {
             PickerMenu.EnsureExists();
-            if (!PickerBridge.IsBusy)
-                return;
-
             Entity card = PickerBridge.Card;
-            if (!CardIsValid(card))
+            bool valid = PickerBridge.IsBusy && CardIsValid(card);
+            switch (PickerFlow.Card(PickerBridge.IsOpen, PickerBridge.Picked.HasValue, valid, PickerBridge.Entries != null))
             {
-                PickerBridge.Picked = null;
-                if (PickerBridge.IsOpen)
-                    PickerBridge.CloseRequested = true;
-                return;
+                case CardStep.Abandon:
+                    PickerBridge.Picked = null;
+                    PickerBridge.CloseRequested = PickerBridge.IsOpen;
+                    break;
+                case CardStep.Fill:
+                    PickerBridge.Entries = BuildEntries(card);
+                    break;
+                case CardStep.Apply:
+                    var picked = PickerBridge.Picked.Value;
+                    PickerBridge.Picked = null;
+                    Apply(card, picked);
+                    break;
             }
+        }
 
-            if (PickerBridge.IsOpen && PickerBridge.Entries == null)
-            {
-                PickerBridge.Entries = BuildEntries(card);
-            }
-
-            if (PickerBridge.Picked is PickerEntry picked)
-            {
-                PickerBridge.Picked = null;
-                Apply(card, picked);
-            }
+        protected override void OnDestroy()
+        {
+            PickerBridge.Reset();
+            base.OnDestroy();
         }
 
         private bool CardIsValid(Entity card) =>

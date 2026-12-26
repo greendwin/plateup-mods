@@ -51,22 +51,28 @@ namespace PlateUpBlueShop
 
         private void Update()
         {
-            // The card went away before the menu showed: nothing to close, just free the picker.
-            if (!_active && PickerBridge.IsOpen && PickerBridge.CloseRequested)
+            switch (PickerFlow.Menu(_active, PickerBridge.IsOpen, PickerBridge.CloseRequested, PickerBridge.Entries != null, OwnerPresent()))
             {
-                PickerBridge.MarkClosed();
-                return;
+                case MenuStep.Free:
+                    PickerBridge.MarkClosed();
+                    break;
+                case MenuStep.Activate:
+                    Activate();
+                    break;
+                case MenuStep.Close:
+                    Close();
+                    break;
             }
-            if (!_active && PickerBridge.IsOpen && PickerBridge.Entries != null)
-                Activate();
-            else if (_active && MenuLifecycle.ShouldClose(PickerBridge.CloseRequested, PickerBridge.IsOpen, OwnerPresent()))
-                Close();
             if (_active)
                 LoadVisibleIcons();
         }
 
-        private bool OwnerPresent() =>
-            InputSourceIdentifier.DefaultInputSource?.GetCurrentInputData(_playerId, out _) ?? false;
+        private bool OwnerPresent()
+        {
+            var source = InputSourceIdentifier.DefaultInputSource;
+            // IsPlayerDisconnected is false for a player it doesn't know, so both checks are needed.
+            return source != null && source.GetCurrentInputData(_playerId, out _) && !source.IsPlayerDisconnected(_playerId);
+        }
 
         private void LoadVisibleIcons()
         {
