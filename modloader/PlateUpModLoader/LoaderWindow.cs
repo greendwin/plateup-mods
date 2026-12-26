@@ -153,7 +153,9 @@ namespace PlateUpModLoader
             if (state.MenuLeft == ButtonState.Pressed) _action = MenuCursor.Clamp(_action, -1, commands.Count);
             else if (state.MenuRight == ButtonState.Pressed) _action = MenuCursor.Clamp(_action, 1, commands.Count);
 
-            if (state.IsAdvancingMenu || state.InteractAction == ButtonState.Pressed)
+            // Not InteractAction: for the keyboard player it is also the right mouse button, and a click anywhere
+            // would run the highlighted command.
+            if (state.IsAdvancingMenu)
             {
                 if (_row == 0)
                 {

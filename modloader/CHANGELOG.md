@@ -18,6 +18,7 @@ All notable changes to PlateUp Mod Loader are documented here. The format is bas
 - If the loader can't read its saved state, it no longer forgets which mods you dismissed or rolled back.
 - Unplugging the controller closes the window. Before, it stayed open until you used the mouse or F7.
 - Holding up or down no longer jumps many rows after a slow frame.
+- A right-click no longer runs the highlighted command. Only the menu's confirm button does, not the interact button.
 - A loader whose folder was renamed no longer installs a second copy of itself.
 
 ### Removed
