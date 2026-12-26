@@ -52,6 +52,8 @@ namespace PlateUpModLoader
         private int _top;
         private int _visible = MaxVisibleRows;
         private KeyRepeat _up, _down;
+        private readonly RemoveGuard _guard = new RemoveGuard();
+        private bool _armedByMouse;
         private bool _cursorWasVisible;
         private CursorLockMode _cursorWasLocked;
 
@@ -86,6 +88,7 @@ namespace PlateUpModLoader
         private void Hide()
         {
             _open = false;
+            _guard.Reset();
             Cursor.visible = _cursorWasVisible;
             Cursor.lockState = _cursorWasLocked;
             if (!_hasPlayer) return;
@@ -164,7 +167,7 @@ namespace PlateUpModLoader
                     return InputConsumerState.Terminated;
                 }
                 if (_row == CheckNowRow) _updater.CheckNow();
-                else if (commands.Count > 0) _updater.Run(_rows[_row - FirstMod].Id, commands[_action]);
+                else if (commands.Count > 0) Press(_rows[_row - FirstMod].Id, commands[_action], false);
             }
             return InputConsumerState.Consumed;
         }
@@ -184,6 +187,21 @@ namespace PlateUpModLoader
             _rows = _updater.Rows.FindAll(IsWorthShowing);
             _row = MenuCursor.Clamp(_row, 0, CheckNowRow + 1);
             _action = RowCursor.ClampAction(_action, SelectedCommands().Count);
+            if (_guard.ArmedId != null && !StillArmed()) _guard.Reset();
+        }
+
+        private void Press(string id, ModCommand command, bool mouse)
+        {
+            _armedByMouse = mouse;
+            if (_guard.Press(id, command)) _updater.Run(id, command);
+        }
+
+        /// <summary>False once the armed Remove is gone, or the controller has moved to another button. OnGUI does the same for the mouse.</summary>
+        private bool StillArmed()
+        {
+            int index = _rows.FindIndex(r => r.Id == _guard.ArmedId);
+            if (index < 0 || _rows[index].Busy || !_rows[index].Commands.Contains(ModCommand.Remove)) return false;
+            return _armedByMouse || (index == _row - FirstMod && _rows[index].Commands[_action] == ModCommand.Remove);
         }
 
         /// <summary>The title already names the loader and its version, so its own row shows only when there is more to say.</summary>
@@ -198,6 +216,7 @@ namespace PlateUpModLoader
         private static readonly Color SelectedCardColor = new Color(0.19f, 0.22f, 0.29f);
         private static readonly Color ButtonColor = new Color(0.24f, 0.265f, 0.33f);
         private static readonly Color PrimaryButtonColor = new Color(0.16f, 0.40f, 0.72f);
+        private static readonly Color DangerButtonColor = new Color(0.70f, 0.20f, 0.18f);
         private static readonly Color TextColor = new Color(0.95f, 0.95f, 0.97f);
         private static readonly Color MutedColor = new Color(0.64f, 0.67f, 0.74f);
         private static readonly Color Green = new Color(0.42f, 0.85f, 0.50f);
@@ -228,7 +247,7 @@ namespace PlateUpModLoader
             foreach (ModStatus status in Enum.GetValues(typeof(ModStatus)))
                 _statusWidth = Mathf.Max(_statusWidth, Width(_text, Text(status)));
             _statusWidth += font * 1.2f;
-            _buttonWidth = 0f;
+            _buttonWidth = Width(_text, ReallyRemove);
             foreach (ModCommand command in Enum.GetValues(typeof(ModCommand)))
                 _buttonWidth = Mathf.Max(_buttonWidth, Width(_text, Text(command)));
             _buttonWidth += font * 1.2f;
@@ -284,6 +303,7 @@ namespace PlateUpModLoader
             if (_rows.Count == 0)
                 Label(new Rect(x, y, w, cardHeight), "The list of mods is not here yet.", _text, MutedColor);
 
+            bool mouseOnArmed = false;
             int end = Mathf.Min(_rows.Count, _top + _visible);
             for (int i = _top; i < end; i++)
             {
@@ -300,8 +320,14 @@ namespace PlateUpModLoader
                     var command = row.Commands[c];
                     var rect = new Rect(buttonsX + c * (_buttonWidth + gap), controlY, _buttonWidth, controlHeight);
                     var color = command == ModCommand.Install || command == ModCommand.Update || command == ModCommand.Enable ? PrimaryButtonColor : ButtonColor;
-                    if (Button(rect, Text(command), color, !row.Busy, selected && c == _action))
-                        click = () => _updater.Run(row.Id, command);
+                    bool armed = command == ModCommand.Remove && row.Id == _guard.ArmedId;
+                    if (armed)
+                    {
+                        color = DangerButtonColor;
+                        mouseOnArmed = rect.Contains(Event.current.mousePosition);
+                    }
+                    if (Button(rect, armed ? ReallyRemove : Text(command), color, !row.Busy, selected && c == _action))
+                        click = () => Press(row.Id, command, true);
                 }
 
                 // Middle: the status.
@@ -322,6 +348,9 @@ namespace PlateUpModLoader
                 if (!string.IsNullOrEmpty(about))
                     Label(new Rect(textX, nameY + line, textWidth, line), about, _text, row.Error != null ? Red : MutedColor);
             }
+
+            // The mouse has left the button it armed, or the list has scrolled from under it.
+            if (_armedByMouse && !mouseOnArmed && Event.current.type == EventType.Repaint) _guard.Reset();
 
             // Footer: the last check, its error, Check now.
             y = area.yMax - pad - controlHeight;
@@ -408,6 +437,8 @@ namespace PlateUpModLoader
                 default: return status.ToString();
             }
         }
+
+        private const string ReallyRemove = "Really remove?";
 
         private static string Text(ModCommand command) => command == ModCommand.RollBack ? "Roll back" : command.ToString();
     }
