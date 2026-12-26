@@ -15,11 +15,17 @@ public class PickerFlowTests
     [InlineData(true, true, true, true, MenuStep.Close)]
     [InlineData(true, false, false, false, MenuStep.Close)] // the world was destroyed and the state reset
     public void Menu_WithOwnerPresent(bool active, bool isOpen, bool closeRequested, bool hasEntries, MenuStep expected) =>
-        Assert.Equal(expected, PickerFlow.Menu(active, isOpen, closeRequested, hasEntries, ownerPresent: true));
+        Assert.Equal(expected, PickerFlow.Menu(active, isOpen, closeRequested, hasEntries, ownerPresent: true, hasInput: true));
 
     [Fact]
     public void Menu_ClosesWhenOwnerLeaves() =>
-        Assert.Equal(MenuStep.Close, PickerFlow.Menu(active: true, isOpen: true, closeRequested: false, hasEntries: true, ownerPresent: false));
+        Assert.Equal(MenuStep.Close, PickerFlow.Menu(active: true, isOpen: true, closeRequested: false, hasEntries: true, ownerPresent: false, hasInput: true));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Menu_WithoutInputNeverOpensAndFreesThePicker(bool hasEntries) =>
+        Assert.Equal(MenuStep.Free, PickerFlow.Menu(active: false, isOpen: true, closeRequested: false, hasEntries, ownerPresent: false, hasInput: false));
 
     [Theory]
     [InlineData(false, false, true, false, CardStep.None)]

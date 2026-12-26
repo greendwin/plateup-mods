@@ -13,14 +13,16 @@ namespace PlateUpBlueShop
         /// <param name="active">The menu is on screen and holds the player's lock.</param>
         /// <param name="ownerPresent">False once the pinging player signed out or their controller is
         /// unplugged: nobody could press Back, and the menu would block every other ping.</param>
-        /// <returns>Free: the card went away before the menu showed, so there is nothing to close.</returns>
-        public static MenuStep Menu(bool active, bool isOpen, bool closeRequested, bool hasEntries, bool ownerPresent)
+        /// <param name="hasInput">False when the game has no input source: the menu can't take the buttons.</param>
+        /// <returns>Free: the menu won't show (the card went away, or there is no input), so there is nothing to
+        /// close, but the picker must be freed for the next ping.</returns>
+        public static MenuStep Menu(bool active, bool isOpen, bool closeRequested, bool hasEntries, bool ownerPresent, bool hasInput)
         {
             if (active)
                 return closeRequested || !isOpen || !ownerPresent ? MenuStep.Close : MenuStep.None;
             if (!isOpen)
                 return MenuStep.None;
-            if (closeRequested)
+            if (closeRequested || !hasInput)
                 return MenuStep.Free;
             return hasEntries ? MenuStep.Activate : MenuStep.None;
         }

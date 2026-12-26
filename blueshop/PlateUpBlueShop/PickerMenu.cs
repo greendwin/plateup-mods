@@ -51,7 +51,8 @@ namespace PlateUpBlueShop
 
         private void Update()
         {
-            switch (PickerFlow.Menu(_active, PickerBridge.IsOpen, PickerBridge.CloseRequested, PickerBridge.Entries != null, OwnerPresent()))
+            switch (PickerFlow.Menu(_active, PickerBridge.IsOpen, PickerBridge.CloseRequested, PickerBridge.Entries != null, OwnerPresent(),
+                InputSourceIdentifier.DefaultInputSource != null))
             {
                 case MenuStep.Free:
                     PickerBridge.MarkClosed();
